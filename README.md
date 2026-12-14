@@ -13,7 +13,7 @@ make migrate
 ## 验证与停止
 
 - make test 在已启动并完成迁移的容器内执行 pytest 和 Web lint。契约测试连接真实 PostgreSQL，在回滚事务中验证重复幂等键被拒。
-- docker compose exec -T api alembic current 应显示 0002 (head)。make migrate 可以重复执行。已发布结构只增不改，禁止破坏性降级。
+- docker compose exec -T api alembic current 应显示 0003 (head)。make migrate 可以重复执行。已发布结构只增不改，禁止破坏性降级。
 - docker compose down 停止容器并保留数据卷。已有 .env 时不要重新复制示例覆盖它。
 
 ## 目录与边界
@@ -88,3 +88,16 @@ make migrate
 在 ML 应用配置 PKCE、ML_CLIENT_ID、ML_CLIENT_SECRET，以及与 ML 后台完全一致的 HTTPS 回调地址 ML_REDIRECT_URI，路径为 /api/v1/ml/callback。需要自行提供同源 HTTPS 入口。通过同一浏览器向 authorize 发送带 JWT 和批准头的 POST，再导航到返回地址，回调将使用该浏览器保存的 Cookie。不要用另一个浏览器接收回调。已绑定店铺不能换成其他卖家。
 
 操作记录先写入 external_ops，再由当前请求同步执行。成功响应加密写入 raw_payload，归一化令牌密文存入 ml_credential。仅提供按需 refresh，无后台定时器。超时或结果不确定时禁止重放同一操作，核对店铺后重新授权。自动化测试通过替换 ML 网络边界完成，不使用生产凭证。
+
+## M2.5 · 库存双源（独立于 M2 成本和定价）
+
+先执行 make migrate 升至 0003。使用前述 owner 配置登录 [库存页](http://localhost:8080/inventory)。[页面实测](docs/screenshots/m2.5-inventory.png)展示未接入状态。此分支不启用真实 MCP，也不向业务库灌入演示数据。自有仓仅展示 warehouse 中的 own 档案。
+
+- MCP-A 通过 app/ml_client/inventory.py 读取平台库存，并且仅允许带版本号和幂等键的绝对数量写入。MCP-B 只提供 read。协议、DTO、Fake 和拟定的传输字段位于 integrations/inventory，尚未由真实服务商验证。
+- API 的 sources 依赖和 Arq 的 inventory 上下文接收同一类型 Sources。两者默认未接入。未接入时页面禁用同步、手动接口返回 503、定时任务跳过。运行 `docker compose exec api arq app.workers.inventory.WorkerSettings` 可启动独立调度进程，默认 Compose 不额外常驻 worker。平台每 10 分钟、WMS 每 5 分钟，使用完整快照。
+- 测试使用事务内显式三向映射。在本阶段不提供仓库及映射编辑功能。sku_mapping 保存两个仓库引用、内部 SKU、item、variant、WMS SKU、覆盖天数和最低保留。无变体必须显式传空串。每条平台链接及变体、每个仓内 WMS SKU 仅可映射一次，避免重复分配。未映射数据不生成目标。
+- listing_stock 和 warehouse_stock 按 stock_sync_log 保存快照。stock_target 引用双方快照。唯一合并逻辑在 services/inventory.py。近 7 日销量乘覆盖天数除以 7 后四舍五入，与最低保留量（默认 3）取大。可售上限取 WMS 可用减安全库存和平台容量中的较小值，目标最低为 0。在途不参与计算。
+- GET /api/v1/inventory 查看汇总。POST /api/v1/inventory/sync/platform 和 /api/v1/inventory/sync/wms 手动拉取，不触发平台写入。最新同步失败、快照超过相应周期、链接失效或映射不完整时阻止推送。
+- POST /api/v1/inventory/targets/{id}/approve 使用 owner JWT 和 X-Owner-Approve: true。人工修改时额外要求 JSON 布尔字段 manual_confirmed 为 true。stock_op、approval 与 external_ops 同事务提交后，当前请求才调用 MCP-A。键为 tenant_id:sku_id:三方仓ID:目标量:圣保罗日期，重复请求返回原操作状态。
+- 普通失败首次尝试后最多再试三次，死信 trace_id 可在诊断抽屉查询。版本冲突与失效链接立即停止，不盲重试。回执或后续快照不符显示推送未生效。本阶段不自动恢复进程中断时遗留的 pending 操作，需要人工核对。
+- 执行 `docker compose exec -T api python -m pytest -q tests/test_inventory.py tests/test_inventory_mcp.py` 单独验证库存逻辑和 MCP 契约。
