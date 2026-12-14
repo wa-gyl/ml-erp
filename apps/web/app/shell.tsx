@@ -18,8 +18,8 @@ import {
   ChevronLeft,
 } from "lucide-react"
 import { historyLog, readMock } from "@/lib/adapter"
-import { useLocal } from "@/lib/local"
-import { Order, orderList, queueNames, queuePaths, stockViews } from "@/lib/operations"
+import { ToolFrame } from "./tool-frame"
+import { stockViews } from "@/lib/operations"
 import Diagnostics from "./diagnostics"
 
 const nav = [
@@ -53,10 +53,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     }
   }, [])
   const inventory = path.startsWith("/inventory")
-  const orders = path.startsWith("/orders")
-  const [changes] = useLocal<Record<string, Partial<Order>>>("p2.orders", {})
-  const items = orderList(changes)
-  const queue = path.split("/")[2] || "pending"
+  if (path === "/" || path.startsWith("/orders")) {
+    return (
+      <ToolFrame key={path} nav={nav} orders={path !== "/"} count={count}>
+        {children}
+      </ToolFrame>
+    )
+  }
   return (
     <>
       <aside className="rail">
@@ -68,33 +71,22 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </svg>
           ML ERP
         </Link>
-        {inventory || orders ? (
+        {inventory ? (
           <div className="subnav">
             <Link className="back" href="/">
               <ChevronLeft size={15} />
               全部模块
             </Link>
             <h2>
-              {orders ? <ShoppingBag /> : <Warehouse />}
-              {orders ? "订单与售后" : "库存"}
+              <Warehouse />
+              库存
             </h2>
             <nav>
-              {orders
-                ? queueNames.map((name, i) => (
-                    <Link
-                      key={name}
-                      href={i === 2 ? "/orders" : "/orders/" + queuePaths[i]}
-                      aria-current={queuePaths[i] === queue ? "page" : undefined}
-                    >
-                      {name}
-                      <b>{items.filter((o) => o.queue === i).length}</b>
-                    </Link>
-                  ))
-                : stockViews.map(([name, href]) => (
-                    <Link key={name} href={href} aria-current={href === path ? "page" : undefined}>
-                      {name}
-                    </Link>
-                  ))}
+              {stockViews.map(([name, href]) => (
+                <Link key={name} href={href} aria-current={href === path ? "page" : undefined}>
+                  {name}
+                </Link>
+              ))}
             </nav>
           </div>
         ) : (

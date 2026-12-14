@@ -1,6 +1,3 @@
-import { readMock } from "./adapter"
-export const queueNames = ["待分配", "待开票", "待发货", "待打单", "待揽收", "已发货", "已搁置"]
-export const queuePaths = ["assign", "invoice", "pending", "print", "pickup", "shipped", "held"]
 export const stockViews = [
   ["库存大盘", "/inventory/overview"],
   ["库存清单", "/inventory"],
@@ -10,12 +7,6 @@ export const stockViews = [
   ["商品列表", "/pricing"],
   ["配对管理", "/pricing/mapping"],
 ]
-const initial = readMock("orders")
-export type Order = (typeof initial)[number]
-export function orderList(changes: Record<string, Partial<Order>>) {
-  return initial.map((o) => ({ ...o, ...changes[o.id] }))
-}
-
 export type Pair = (typeof import("../mocks/mapping.json"))[number]
 export function pairState(p: Pair, links: Pair[]) {
   if (!p.unit) return "未映射"
