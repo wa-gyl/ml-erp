@@ -2,9 +2,10 @@ from sqlalchemy import BigInteger, Numeric, Text
 from sqlalchemy.orm import mapped_column
 
 from app.db import Base
+from app.scope import LegacyScope
 
 
-class Order(Base):
+class Order(LegacyScope, Base):
     __tablename__ = "orders"
 
     id = mapped_column(BigInteger, primary_key=True)

@@ -1,0 +1,129 @@
+import json
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlparse
+from uuid import uuid4
+
+import httpx
+import jwt
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.auth import password_hash
+from app.config import settings
+from app.db import engine, session
+from app.main import app
+from app.ml_client.oauth import MercadoLivre
+from app.models.m1 import Credential, RawPayload
+from app.models.sku import Sku
+from app.scope import scope, scoped
+from test_pricing import sample
+
+
+@pytest.fixture
+def context(monkeypatch):
+    tenant = 100000000 + uuid4().int % 100000000
+    monkeypatch.setattr("app.scope.current_tenant", lambda: tenant)
+    monkeypatch.setattr(settings, "OWNER_PASSWORD_HASH", password_hash("test-only-password"))
+    monkeypatch.setattr(settings, "JWT_SECRET", uuid4().hex)
+    with engine.connect() as conn, conn.begin() as tx:
+        with Session(conn, expire_on_commit=False, join_transaction_mode="create_savepoint") as db:
+            app.dependency_overrides[session] = lambda: db
+            try:
+                with TestClient(app) as client:
+                    yield client, db
+            finally:
+                app.dependency_overrides.pop(session)
+        tx.rollback()
+
+
+def login(client):
+    response = client.post("/api/v1/auth/login",
+                           json={"username": "owner", "password": "test-only-password"})
+    assert response.status_code == 200
+    client.headers["Authorization"] = "Bearer " + response.json()["access_token"]
+    client.headers["X-Owner-Approve"] = "true"
+
+
+def test_owner_scope_and_quote(context):
+    client, db = context
+    url = "/api/v1/skus"
+    assert client.get(url).status_code == 401
+    assert client.post("/api/v1/auth/login", json={"username":"owner","password":"bad"}).status_code == 401
+    token = jwt.encode({"sub":"owner","iat":1,"exp":2}, settings.JWT_SECRET, algorithm="HS256")
+    assert client.get(url, headers={"Authorization": "Bearer " + token}).status_code == 401
+    login(client)
+    for tenant, store in [(2, 1), (scope()["tenant_id"], 2)]:
+        other = Sku(tenant_id=tenant, store_id=store, sku_code=uuid4().hex, name="isolated")
+        db.add(other)
+        db.flush()
+        assert client.get(f"{url}/{other.id}").status_code == 404
+        assert other.id not in [s["id"] for s in client.get(url).json()]
+    data = {"sku_code": uuid4().hex, "name": "contract"}
+    assert client.post(url, json=data, headers={"X-Owner-Approve":"false"}).status_code == 403
+    assert client.post(url, json={**data, "tenant_id": 2}).status_code == 422
+    created = client.post(url, json=data)
+    assert created.status_code == 201
+    sku = f"{url}/{created.json()['id']}"
+    for weight in ("0.30", "0.35", "25.01"):
+        cost = sample(weight).model_dump(mode="json")
+        assert client.post(sku + "/costs", json=cost).status_code == 201
+        result = client.post(sku + "/quote", json={})
+        if weight == "25.01":
+            assert result.status_code == 422
+            assert result.json()["message"] == "超出尾程表范围"
+        else:
+            assert result.json()["price_brl"] == ("71.05" if weight == "0.30" else "71.23")
+    assert len(client.get(sku + "/costs").json()) == 3
+
+
+def test_oauth_encryption_and_rotation(context, monkeypatch):
+    client, db = context
+    login(client)
+    box = Fernet.generate_key()
+    monkeypatch.setattr(settings, "ML_CLIENT_ID", "test")
+    monkeypatch.setattr(settings, "ML_CLIENT_SECRET", "secret")
+    monkeypatch.setattr(settings, "ML_TOKEN_KEY", box.decode())
+    monkeypatch.setattr(settings, "ML_REDIRECT_URI", "http://testserver/api/v1/ml/callback")
+    calls = []
+
+    def token(self, **grant):
+        calls.append(grant)
+        return {"user_id": 123, "access_token": "sensitive-access",
+                "refresh_token": f"sensitive-refresh-{len(calls)}", "expires_in": 21600}
+
+    monkeypatch.setattr(MercadoLivre, "_token", token)
+    url = "/api/v1/ml"
+    auth_url = client.post(url + "/authorize").json()["authorization_url"]
+    params = parse_qs(urlparse(auth_url).query)
+    state = params["state"][0]
+    assert params["code_challenge_method"] == ["S256"]
+    callback = url + "/callback?code=test&state="
+    assert client.get(callback + "a" * 43).status_code == 400
+    result = client.get(callback + state)
+    assert result.json()["authorized"] and "sensitive" not in result.text
+    client.cookies.set("ml_state", state)
+    assert client.get(callback + state).status_code == 400
+    assert client.post(url + "/refresh").status_code == 200
+    assert len(calls) == 1
+    credential = db.scalar(scoped(Credential))
+    assert b"sensitive" not in credential.access_token + credential.refresh_token
+    credential.expires_at = datetime.now(timezone.utc) + timedelta(minutes=4)
+    db.commit()
+    assert client.post(url + "/refresh").status_code == 200
+    assert calls[1]["refresh_token"] == "sensitive-refresh-1"
+    assert Fernet(box).decrypt(credential.refresh_token) == b"sensitive-refresh-2"
+    for raw in db.scalars(scoped(RawPayload)):
+        assert "sensitive" not in json.dumps(raw.payload)
+
+    def timeout(self, **grant):
+        raise httpx.ReadTimeout("private")
+
+    monkeypatch.setattr(MercadoLivre, "_token", timeout)
+    credential.expires_at = datetime.now(timezone.utc)
+    db.commit()
+    failed = client.post(url + "/refresh")
+    assert failed.status_code == 502
+    assert "private" not in failed.text
+    assert client.post(url + "/refresh").status_code == 409

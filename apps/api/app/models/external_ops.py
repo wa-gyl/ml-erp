@@ -3,9 +3,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import mapped_column
 
 from app.db import Base
+from app.scope import LegacyScope
 
 
-class ExternalOp(Base):
+class ExternalOp(LegacyScope, Base):
     __tablename__ = "external_ops"
 
     idempotency_key = mapped_column(Text, primary_key=True)
