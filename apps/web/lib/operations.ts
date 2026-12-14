@@ -12,8 +12,15 @@ export const stockViews = [
 ]
 const initial = readMock("orders")
 export type Order = (typeof initial)[number]
-export function orderList(changes: Record<string, Partial<Order>>) {
-  return initial.map((o) => ({ ...o, ...changes[o.id] }))
+export function orderList(
+  changes: Record<string, Partial<Order>>,
+  records: Record<string, { ncm: string | null }>,
+) {
+  return initial.map((o) => {
+    const item = { ...o, ...changes[o.id] }
+    if (item.queue === 1 && !records[item.sku]?.ncm) item.queue = 0
+    return item
+  })
 }
 
 export type Pair = (typeof import("../mocks/mapping.json"))[number]
