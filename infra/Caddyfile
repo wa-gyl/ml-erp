@@ -1,0 +1,5 @@
+:80 {
+    @backend path /healthz /api/*
+    reverse_proxy @backend api:8000
+    reverse_proxy web:3000
+}
