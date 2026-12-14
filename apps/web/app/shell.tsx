@@ -3,6 +3,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import {
+  Settings,
   LayoutDashboard,
   Package,
   Tags,
@@ -33,6 +34,7 @@ const nav = [
   ["采购", "/purchase", Truck],
   ["客服", "/customer", Headphones],
   ["数据看板", "", ChartNoAxesCombined],
+  ["设置", "/settings", Settings],
 ] as const
 
 export default function Shell({ children }: { children: React.ReactNode }) {
@@ -53,9 +55,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     }
   }, [])
   const inventory = path.startsWith("/inventory")
-  if (path === "/" || path.startsWith("/orders")) {
+  if (path === "/" || path.startsWith("/orders") || path.startsWith("/settings")) {
     return (
-      <ToolFrame key={path} nav={nav} orders={path !== "/"} count={count}>
+      <ToolFrame key={path} nav={nav} orders={path.startsWith("/orders")} count={count}>
         {children}
       </ToolFrame>
     )

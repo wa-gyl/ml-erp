@@ -31,7 +31,7 @@ export default function Diagnostics({inventory: real}:{inventory:boolean}) {
     const original = window.fetch
     function notify(item: Entry) {
       setItems(old => latest([item, ...old]))
-      setToast(item)
+      if (!item.endpoint.startsWith("/api/v1/settings/")) setToast(item)
     }
     function clientError(code: string, message: string, endpoint = location.pathname, status = 0) {
       const trace_id = crypto.randomUUID().replaceAll("-", "")

@@ -1,4 +1,6 @@
 "use client"
+import Link from "next/link"
+import { authorized, names, pathFor, Key } from "@/lib/integrations"
 import { Filters } from "../tool-frame"
 import { OrderDetails, timestamp, countdown } from "@/components/order-table"
 import { useContext, useEffect, useState } from "react"
@@ -64,6 +66,7 @@ export default function Orders() {
   )
   const picked = rows.filter((o) => selection.includes(o.id))
   function filter(next: string[]) {
+    requireAuth(undefined)
     setFilters(next)
     select([])
     note("")
@@ -76,7 +79,40 @@ export default function Orders() {
     if (name === templates[2]) next[6] = "优先"
     filter(next)
   }
-  function act(action: string, group: Order[]) {
+  const [required, requireAuth] = useState<Key>()
+  const [checking, check] = useState(false)
+  async function act(action: string, group: Order[]) {
+    if (checking) return
+    requireAuth(undefined)
+    note("")
+    menu([])
+    const key =
+      action === "开票"
+        ? "invoice"
+        : action === "取面单"
+          ? "ml"
+          : action === "3PL" || action === "推仓"
+            ? "warehouse"
+            : null
+    if (key) {
+      check(true)
+      try {
+        if (!(await authorized(key))) {
+          requireAuth(key)
+          return
+        }
+      } catch {
+        note("无法读取设置，请稍后重试")
+        return
+      } finally {
+        check(false)
+      }
+    }
+    if (action === "取面单" || action === "推仓") {
+      note("模拟" + action + "完成 " + group.length + " 单")
+      select([])
+      return
+    }
     const updated = { ...changes }
     let count = 0,
       blocked = 0
@@ -141,6 +177,15 @@ export default function Orders() {
         <b>平台限制说明</b>
         {restriction}
       </div>
+      {required && (
+        <div className="notice limit" role="alert">
+          <Info size={16} />
+          请先在设置里完成 {names[required]} 授权
+          <Link className="textLink" href={pathFor(required)}>
+            前往设置 →
+          </Link>
+        </div>
+      )}
       <section className="panel orderPanel">
         <div className="tools">
           <strong>
@@ -277,7 +322,7 @@ export default function Orders() {
           <div className="formBody">
             <p>仅更新本地模拟订单，不会调用物流、税务或打印服务。</p>
             <footer>
-              {["打印", "3PL", queue === 6 ? "恢复待分配" : "搁置"].map((a) => (
+              {["取面单", "推仓", "打印", "3PL", queue === 6 ? "恢复待分配" : "搁置"].map((a) => (
                 <button className="outlineBtn" key={a} onClick={() => act(a, more)}>
                   {a}
                 </button>
