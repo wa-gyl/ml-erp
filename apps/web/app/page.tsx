@@ -1,5 +1,5 @@
 import { Card } from "@/components/ui/card"
-import { version } from "../package.json"
+import metadata from "../package.json"
 
 export default function Home() {
   return (
@@ -7,7 +7,7 @@ export default function Home() {
       <Card className="w-full max-w-md rounded-2xl border-stone-200 p-8">
         <div className="mb-10 flex items-center justify-between text-xs font-medium">
           <span className="rounded-md bg-amber-300 px-3 py-1.5">M0 · 项目骨架</span>
-          <span className="font-mono text-stone-500">v{version}</span>
+          <span className="font-mono text-stone-500">v{metadata.version}</span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight">Mercado Livre ERP</h1>
         <p className="mt-2 text-stone-600">巴西 · 单店运营管理系统</p>

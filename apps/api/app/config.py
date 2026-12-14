@@ -2,6 +2,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    APP_ENV: str = "production"
     APP_VERSION: str = "0.1.0"
     POSTGRES_HOST: str
     POSTGRES_PORT: int = 5432

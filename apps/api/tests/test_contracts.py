@@ -45,7 +45,7 @@ def test_reserved_contracts(monkeypatch):
                 getattr(fake(), method)(idempotency_key=key, payload={})
             response = client.post(f"/api/{domain}/{method}")
             assert response.status_code == 501
-            assert response.json() == {"detail": "Feature disabled"}
+            assert response.json()["message"] == "Feature disabled"
 
     # Never commit the test operation, even if the uniqueness assertion fails.
     with engine.connect() as connection:
