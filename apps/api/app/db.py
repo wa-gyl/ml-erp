@@ -1,5 +1,5 @@
 from sqlalchemy import URL, create_engine
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session
 
 from app.config import settings
 
@@ -20,3 +20,8 @@ engine = create_engine(
     connect_args={"connect_timeout": 3},
     pool_timeout=3,
 )
+
+
+def session():
+    with Session(engine, expire_on_commit=False) as db:
+        yield db

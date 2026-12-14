@@ -2,9 +2,10 @@ from sqlalchemy import BigInteger, DateTime, String, func
 from sqlalchemy.orm import mapped_column
 
 from app.db import Base
+from app.scope import LegacyScope
 
 
-class Sku(Base):
+class Sku(LegacyScope, Base):
     __tablename__ = "sku"
 
     id = mapped_column(BigInteger, primary_key=True)
