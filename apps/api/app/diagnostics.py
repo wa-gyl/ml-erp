@@ -33,7 +33,7 @@ def install_diagnostics(app: FastAPI):
             recent.appendleft(item)
 
     def failure(request, status, message, detail=None, headers=None):
-        trace_id = uuid4().hex
+        trace_id = (headers or {}).get("X-Trace-Id") or uuid4().hex
         code = f"HTTP_{status}"
         record("backend", request.url.path[:160], status, trace_id, code, message)
         response = JSONResponse(

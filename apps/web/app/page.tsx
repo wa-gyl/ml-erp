@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import metadata from "../package.json"
 
@@ -11,6 +12,7 @@ export default function Home() {
         </div>
         <h1 className="text-3xl font-bold tracking-tight">Mercado Livre ERP</h1>
         <p className="mt-2 text-stone-600">巴西 · 单店运营管理系统</p>
+        <Link className="mt-6 inline-block rounded-lg bg-[#193c31] px-4 py-2 text-sm font-medium text-white" href="/inventory">库存管理 →</Link>
       </Card>
     </main>
   )

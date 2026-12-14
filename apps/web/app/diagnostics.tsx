@@ -44,6 +44,11 @@ export default function Diagnostics() {
     report.current = clientError
     const js = () => clientError("JS_ERROR", "页面脚本异常")
     const rejection = () => clientError("REJECTION", "异步操作失败")
+    const inventory = (event: Event) => {
+      const entries: Entry[] = (event as CustomEvent).detail
+      setItems(old => latest([...entries, ...old]))
+    }
+    window.addEventListener("inventory-dead", inventory)
     window.addEventListener("error", js)
     window.addEventListener("unhandledrejection", rejection)
     window.fetch = async (input, init) => {
@@ -78,6 +83,7 @@ export default function Diagnostics() {
     }).catch(() => setHealth("连接失败"))
     return () => {
       window.fetch = original
+      window.removeEventListener("inventory-dead", inventory)
       window.removeEventListener("error", js)
       window.removeEventListener("unhandledrejection", rejection)
     }
