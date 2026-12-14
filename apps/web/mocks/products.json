@@ -1,0 +1,90 @@
+[
+  {
+    "sku": "HL-AU-001",
+    "name": "无线蓝牙头戴式耳机",
+    "photo": 0,
+    "cost": 15,
+    "weight": 0.3,
+    "box": [22, 12, 6],
+    "carton": [45, 40, 36, 24],
+    "targetMargin": 15,
+    "status": "待调价"
+  },
+  {
+    "sku": "HL-HM-028",
+    "name": "不锈钢保温水杯 500ml",
+    "photo": 3,
+    "cost": 12,
+    "weight": 0.38,
+    "box": [8, 8, 25],
+    "carton": [50, 40, 52, 48],
+    "targetMargin": 18,
+    "status": "已定价"
+  },
+  {
+    "sku": "HL-EL-016",
+    "name": "运动智能手表 · 白色",
+    "photo": 1,
+    "cost": 36,
+    "weight": 0.21,
+    "box": [16, 8, 4],
+    "carton": [50, 36, 34, 80],
+    "targetMargin": 20,
+    "status": "待调价"
+  },
+  {
+    "sku": "HL-LT-052",
+    "name": "可调节护眼台灯",
+    "photo": 6,
+    "cost": 28,
+    "weight": 1.25,
+    "box": [32, 15, 12],
+    "carton": [65, 48, 50, 24],
+    "targetMargin": 15,
+    "status": "已定价"
+  },
+  {
+    "sku": "HL-AU-017",
+    "name": "便携式蓝牙音箱",
+    "photo": 8,
+    "cost": 42,
+    "weight": 0.82,
+    "box": [24, 10, 10],
+    "carton": [50, 42, 42, 32],
+    "targetMargin": 16,
+    "status": "待调价"
+  },
+  {
+    "sku": "HL-PC-034",
+    "name": "超薄无线键盘",
+    "photo": 13,
+    "cost": 25,
+    "weight": 0.52,
+    "box": [32, 14, 4],
+    "carton": [66, 44, 34, 48],
+    "targetMargin": 18,
+    "status": "已定价"
+  },
+  {
+    "sku": "HL-SP-083",
+    "name": "轻量透气运动跑鞋",
+    "photo": 14,
+    "cost": 58,
+    "weight": 0.95,
+    "box": [32, 21, 12],
+    "carton": [66, 65, 50, 24],
+    "targetMargin": 15,
+    "status": "已定价"
+  },
+  {
+    "sku": "HL-CM-012",
+    "name": "复古即时成像相机",
+    "photo": 9,
+    "cost": 95,
+    "weight": 0.72,
+    "box": [18, 16, 12],
+    "carton": [56, 50, 50, 36],
+    "targetMargin": 20,
+    "status": "已定价"
+  }
+]

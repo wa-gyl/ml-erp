@@ -1,5 +1,6 @@
 "use client"
 
+import { Activity } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 type Entry = {
@@ -17,11 +18,11 @@ function latest(items: Entry[]) {
   return Array.from(unique.values()).sort((a,b) => Date.parse(b.time) - Date.parse(a.time)).slice(0,50)
 }
 
-export default function Diagnostics() {
+export default function Diagnostics({inventory: real}:{inventory:boolean}) {
   const [items, setItems] = useState<Entry[]>([])
   const [toast, setToast] = useState<Entry>()
   const [copied, setCopied] = useState("")
-  const [health, setHealth] = useState("正在检查")
+  const [health, setHealth] = useState("模拟环境")
   const dialog = useRef<HTMLDialogElement>(null)
   const development = useRef(false)
   const report = useRef<(code: string, message: string, path?: string, status?: number) => void>()
@@ -77,11 +78,17 @@ export default function Diagnostics() {
       }
       return response
     }
-    fetch("/healthz", {cache: "no-store"}).then(r => {
+    const mockError = (event:Event) => notify((event as CustomEvent<Entry>).detail)
+    const show = () => { void open() }
+    window.addEventListener("mock-error", mockError)
+    window.addEventListener("open-diagnostics", show)
+    if (process.env.NODE_ENV === "production") original("/healthz", {cache:"no-store"}).then(r=>{
       development.current = r.headers.get("X-Diagnostics") === "enabled"
       setHealth(r.ok ? "服务正常" : "服务异常")
-    }).catch(() => setHealth("连接失败"))
+    }).catch(()=>setHealth("连接失败"))
     return () => {
+      window.removeEventListener("mock-error",mockError)
+      window.removeEventListener("open-diagnostics",show)
       window.fetch = original
       window.removeEventListener("inventory-dead", inventory)
       window.removeEventListener("error", js)
@@ -120,26 +127,11 @@ export default function Diagnostics() {
   }
 
   return <>
-    <header className="absolute inset-x-0 top-0 flex items-center justify-between border-b border-[#dfe6df] px-5 py-5 text-sm text-[#193c31] sm:px-12">
-      <div className="flex items-center gap-3 font-semibold">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#193c31] text-amber-300">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
-            <path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/>
-          </svg>
-        </span>ML ERP
-      </div>
-      <div className="flex items-center gap-4">
-        <span className="flex items-center gap-2 text-xs">
-          <span className={`h-2 w-2 rounded-full ${health === "服务正常" ? "bg-emerald-600" : "bg-amber-500"}`} />{health}
-        </span>
-        <button onClick={open} className="flex items-center gap-2 rounded-lg border border-[#d4dcd6] bg-white px-3 py-2 hover:bg-stone-50">
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
-            <path d="M0 10h5l3-8 4 16 3-8h5"/>
-          </svg>诊断{items.length > 0 && <span className="text-red-700">{items.length}</span>}
-        </button>
-      </div>
-    </header>
-    {toast && <button role="alert" onClick={open} className="fixed bottom-6 right-6 max-w-[90vw] rounded-xl bg-red-950 p-4 text-left text-sm text-white shadow-lg">
+    <div className="flex items-center gap-5">
+      <span className="sync"><i style={{background:real && health!=="服务正常"?"#C9A227":undefined}}/>{real ? health : "同步正常"}{!real&&<small>模拟数据</small>}</span>
+      <button onClick={open} className="outlineBtn"><Activity size={16}/>诊断{items.length>0&&<span className="text-red-700">{items.length}</span>}</button>
+    </div>
+    {toast && <button role="alert" onClick={open} className="fixed z-50 bottom-6 right-6 max-w-[90vw] rounded-xl bg-red-950 p-4 text-left text-sm text-white shadow-lg">
       {toast.message} · 查看诊断
       <span className="block break-all font-mono text-xs text-red-200">{toast.trace_id}</span>
     </button>}
