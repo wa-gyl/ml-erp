@@ -1,0 +1,57 @@
+{
+  "templates": [
+    ["库存确认", "Olá! Temos este produto em estoque e disponível para envio."],
+    ["配送时效", "Olá! O prazo de entrega pode ser consultado com o seu CEP no anúncio."],
+    ["售后支持", "Olá! Pode nos enviar mais detalhes para ajudarmos você?"]
+  ],
+  "items": [
+    {
+      "name": "Mariana Costa",
+      "sku": "HL-AU-001",
+      "state": "未读",
+      "time": "10:32",
+      "question": "Olá! Esse fone está disponível na cor preta? Ele funciona com o iPhone?",
+      "zh": "你好，这款耳机黑色有货吗？可以连接 iPhone 吗？"
+    },
+    {
+      "name": "Lucas Santos",
+      "sku": "HL-HM-028",
+      "state": "未读",
+      "time": "10:16",
+      "question": "Quanto tempo a garrafa mantém a água gelada?",
+      "zh": "这个杯子可以保冷多久？"
+    },
+    {
+      "name": "Pedro Lima",
+      "sku": "HL-LT-052",
+      "state": "超时",
+      "time": "昨天 17:45",
+      "question": "A luminária funciona em 220V?",
+      "zh": "这盏台灯支持 220V 吗？"
+    },
+    {
+      "name": "Ana Silva",
+      "sku": "HL-EL-016",
+      "state": "已回复",
+      "time": "昨天 16:20",
+      "question": "Tem pulseira branca para este relógio?",
+      "zh": "这款手表有白色表带吗？"
+    },
+    {
+      "name": "Bruno Rocha",
+      "sku": "HL-AU-017",
+      "state": "未读",
+      "time": "09:25",
+      "question": "Vocês entregam em Recife?",
+      "zh": "可以配送到累西腓吗？"
+    },
+    {
+      "name": "Julia Alves",
+      "sku": "HL-PC-034",
+      "state": "已回复",
+      "time": "昨天 11:50",
+      "question": "O teclado é Bluetooth?",
+      "zh": "键盘支持蓝牙吗？"
+    }
+  ]
+}

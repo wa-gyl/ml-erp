@@ -1,0 +1,122 @@
+[
+  {
+    "sku": "HL-AU-001",
+    "warehouse": "南美星 WMS",
+    "unit": "SP-AU-1001",
+    "category": "影音",
+    "alias": "黑色耳机",
+    "available": 186,
+    "onHand": 210,
+    "capacity": 120,
+    "sales": [13, 32, 75, 148],
+    "sale": "在售"
+  },
+  {
+    "sku": "HL-HM-028",
+    "warehouse": "南美星 WMS",
+    "unit": "SP-HM-1028",
+    "category": "家居",
+    "alias": "绿水杯",
+    "available": 32,
+    "onHand": 45,
+    "capacity": 80,
+    "sales": [11, 24, 49, 86],
+    "sale": "在售"
+  },
+  {
+    "sku": "HL-EL-016",
+    "warehouse": "Guarulhos WMS",
+    "unit": "GR-EL-2016",
+    "category": "数码",
+    "alias": "白表",
+    "available": 93,
+    "onHand": 106,
+    "capacity": 60,
+    "sales": [8, 19, 44, 92],
+    "sale": "在售"
+  },
+  {
+    "sku": "HL-LT-052",
+    "warehouse": "南美星 WMS",
+    "unit": "SP-LT-1052",
+    "category": "家居",
+    "alias": "阅读灯",
+    "available": 64,
+    "onHand": 72,
+    "capacity": 50,
+    "sales": [7, 12, 27, 57],
+    "sale": "在售"
+  },
+  {
+    "sku": "HL-AU-017",
+    "warehouse": "南美星 WMS",
+    "unit": "SP-AU-1017",
+    "category": "影音",
+    "alias": "小音箱",
+    "available": 12,
+    "onHand": 18,
+    "capacity": 40,
+    "sales": [5, 10, 21, 50],
+    "sale": "在售"
+  },
+  {
+    "sku": "HL-PC-034",
+    "warehouse": "Guarulhos WMS",
+    "unit": "GR-PC-2034",
+    "category": "数码",
+    "alias": "薄键盘",
+    "available": 128,
+    "onHand": 136,
+    "capacity": 90,
+    "sales": [16, 39, 83, 161],
+    "sale": "在售"
+  },
+  {
+    "sku": "HL-SP-083",
+    "warehouse": "Guarulhos WMS",
+    "unit": "GR-SP-2083",
+    "category": "运动",
+    "alias": "跑步鞋",
+    "available": 0,
+    "onHand": 0,
+    "capacity": 40,
+    "sales": [0, 2, 10, 28],
+    "sale": "停售"
+  },
+  {
+    "sku": "HL-CM-012",
+    "warehouse": "南美星 WMS",
+    "unit": "SP-CM-1012",
+    "category": "数码",
+    "alias": "拍立得",
+    "available": 58,
+    "onHand": 67,
+    "capacity": 30,
+    "sales": [4, 9, 23, 51],
+    "sale": "在售"
+  },
+  {
+    "sku": "HL-HM-028",
+    "warehouse": "圣保罗自有仓",
+    "unit": "BR-HM-028",
+    "category": "家居",
+    "alias": "绿水杯",
+    "available": 40,
+    "onHand": 48,
+    "capacity": 0,
+    "sales": [4, 6, 17, 35],
+    "sale": "在售"
+  },
+  {
+    "sku": "HL-KIT-01",
+    "warehouse": "南美星 WMS",
+    "unit": "SP-KIT-01",
+    "category": "套装",
+    "alias": "影音套装",
+    "available": 6,
+    "onHand": 9,
+    "capacity": 10,
+    "sales": [1, 2, 6, 12],
+    "sale": "在售"
+  }
+]
