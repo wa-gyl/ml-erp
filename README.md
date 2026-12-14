@@ -13,7 +13,7 @@ make migrate
 ## 验证与停止
 
 - make test 在已启动并完成迁移的容器内执行 pytest 和 Web lint。契约测试连接真实 PostgreSQL，在回滚事务中验证重复幂等键被拒。
-- docker compose exec -T api alembic current 应显示 0003 (head)。make migrate 可以重复执行。已发布结构只增不改，禁止破坏性降级。
+- docker compose exec -T api alembic current 应显示 0004_settings (head)。make migrate 可以重复执行。已发布结构只增不改，禁止破坏性降级。
 - docker compose down 停止容器并保留数据卷。已有 .env 时不要重新复制示例覆盖它。
 
 ## 目录与边界
@@ -101,3 +101,11 @@ make migrate
 - POST /api/v1/inventory/targets/{id}/approve 使用 owner JWT 和 X-Owner-Approve: true。人工修改时额外要求 JSON 布尔字段 manual_confirmed 为 true。stock_op、approval 与 external_ops 同事务提交后，当前请求才调用 MCP-A。键为 tenant_id:sku_id:三方仓ID:目标量:圣保罗日期，重复请求返回原操作状态。
 - 普通失败首次尝试后最多再试三次，死信 trace_id 可在诊断抽屉查询。版本冲突与失效链接立即停止，不盲重试。回执或后续快照不符显示推送未生效。本阶段不自动恢复进程中断时遗留的 pending 操作，需要人工核对。
 - 执行 `docker compose exec -T api python -m pytest -q tests/test_inventory.py tests/test_inventory_mcp.py` 单独验证库存逻辑和 MCP 契约。
+
+## UI v3 · 设置与模拟授权
+
+使用完整 Compose 环境，执行 `make up` 和 `make migrate`。按上方「单 owner API」配置 OWNER_PASSWORD_HASH、JWT_SECRET 与 ML_TOKEN_KEY。前往 [设置](http://localhost:8080/settings) 输入 owner 密码。页面通过仅限设置路径的一小时 HttpOnly Cookie 登录，写入沿用 owner 显式批准。本站使用本地样本，请勿录入生产密钥或真实证书。
+
+- 店铺与平台保存后点击 OAuth 授权，模拟有效期为 6 小时。NF-e 和海外仓需保存后测试连接成功。重新保存会撤销旧验证状态。密钥留空时沿用加密原值。
+- NF-e 使用本地测试 PFX / P12 文件（最多 1 MB），读取其中的证书到期日。证书密码仅用于解析，不入库。测试连接可选择模拟超时或凭证无效，等待 1.5 秒后在卡片内显示结果。所有授权、连接、开票、面单与推仓均不访问外部服务。
+- 订单页的开票依赖 NF-e，取面单依赖 Mercado Livre，推仓和 3PL 依赖海外仓。取面单和推仓在「更多」中。业务页只查询授权布尔值。[操作日志](http://localhost:8080/settings/log) 按时间倒序展示最近 50 次操作，使用巴西圣保罗时间。

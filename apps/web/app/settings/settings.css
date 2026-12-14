@@ -1,0 +1,57 @@
+.settingsView{display:grid;grid-template-columns:174px minmax(0,1fr);gap:14px;padding:16px;max-width:1440px;margin:auto;align-items:start}
+.settingsView .panel{border-radius:6px}
+.settingsView aside{padding:8px}
+.settingsView aside h2{padding:7px 10px 12px}
+.settingsView aside a,.settingsView header,.setTip,.settingsView h3,.settingsView footer,.setError,.setSuccess,.mappingChecks,.mappingChecks label,.oauthBox,.storeRow,.connection{display:flex;align-items:center;gap:8px}
+.settingsView aside a{padding:9px 10px;border-radius:5px;margin:2px 0}
+.settingsView aside a:last-child{border-top:1px solid var(--edge);margin-top:8px;padding-top:12px}
+.settingsView aside a:hover{background:var(--paper)}
+.settingsView aside a[aria-current]{color:var(--green);background:#edf3ff;font-weight:600}
+.settingsView aside i,.settingsView .connection:before{content:"";width:6px;height:6px;border-radius:50%;background:#a5adb8;margin-left:auto}
+.settingsView .connection{display:inline-flex;font-size:12px;border-radius:4px;padding:3px 8px;background:var(--paper);color:var(--muted);gap:5px}
+.settingsView .connection.authorized{color:#087c50;background:#e6f7ee}
+.settingsView i.authorized,.settingsView .authorized:before{background:#16a56c}
+.settingsView .connection.error,.settingsView .setError{color:#c43839;background:#fff0ef}
+.settingsView i.error,.settingsView .error:before{background:#e15555}
+.settingsView header{height:48px;padding:0 18px;border-bottom:1px solid var(--edge);gap:12px}
+.settingsView header>span,.settingsView footer,.settingsView .setLogin p{color:var(--muted);font-size:12px}
+.settingsView header h2{font-size:15px}
+.setTip,.setError,.setSuccess,.expiry{padding:9px 12px;border-radius:5px}
+.setTip{margin-bottom:10px;background:#edf3ff;color:#3159a9;border:1px solid #dce6fc}
+.settingsView .setError,.setSuccess{margin:0 18px 14px}
+.setSuccess{color:#087c50;background:#e6f7ee}
+.settingsView fieldset{padding:14px 18px;min-width:0}
+.settingsView h3{font-size:13px;font-weight:600}
+.setGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin-top:10px}
+.setGrid>label{display:grid;gap:4px;color:var(--muted);font-size:12px}
+.settingsView input:not([type=checkbox]),.settingsView select{width:100%;min-width:0;height:31px;border:1px solid #d9dde4;border-radius:5px;padding:0 9px;color:var(--ink);background:white;font-size:13px}
+.settingsView input:focus,.settingsView select:focus{outline:1px solid var(--green)}
+.setGrid .wide{grid-column:1/-1}
+.setGrid h3{border-top:1px solid var(--edge);margin-top:5px;padding-top:12px}
+.oauthBox,.storeRow,.mappingChecks{border:1px solid var(--edge);border-radius:6px;padding:13px;justify-content:space-between}
+.oauthBox{font-size:12px;background:#fafbfd;color:var(--muted);margin-top:5px}
+.oauthBox b{display:block;margin-top:6px;color:var(--ink);font:500 13px var(--mono)}
+.mappingChecks label{gap:6px;cursor:pointer}
+.mappingChecks input{accent-color:var(--green)}
+.settingsView .expiry{background:var(--paper);color:var(--muted);font-size:12px}
+.settingsView .soon{background:#fff5d5;color:#936000}
+.settingsView footer{padding:12px 18px;border-top:1px solid var(--edge);gap:8px}
+.settingsView footer select{width:auto;margin-left:auto;font-size:12px}
+.settingsView .setLogin{padding:20px}
+.settingsView .setLogin p{margin:10px 0}
+.settingsView .setLogin input{max-width:250px;margin-right:8px}
+.settingsView .setLogin button{display:inline-flex}
+.settingsView .setLogin .setError{margin:12px 0}
+.settingsView button:disabled{opacity:.55;cursor:wait}
+.setLog table{width:100%;font-size:13px;text-align:left}
+.setLog th,.setLog td{padding:0 14px;height:32px;border-bottom:1px solid var(--edge)}
+.setLog th{font-weight:500;background:#f6f8fb;color:var(--muted)}
+.setLog :is(th,td):first-child{text-align:right}
+.setLog td:first-child{font-family:var(--mono);white-space:nowrap}
+.setLog td:nth-child(4){font-size:12px}
+.setLog tr:hover{background:#f5f8ff}
+.setFile{position:relative;display:flex;gap:9px;align-items:center;border:1px solid #d9dde4;border-radius:5px;overflow:hidden;height:31px;white-space:nowrap}
+.setFile span{padding:6px 10px;color:var(--green);background:#f6f8fb;border-right:1px solid var(--edge)}
+.setFile input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.setFile:focus-within{outline:1px solid var(--green)}
+.oauthBox .connection{margin-top:4px}

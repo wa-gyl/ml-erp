@@ -1,10 +1,14 @@
 "use client"
-import { useEffect, useState } from "react"
+import Link from "next/link"
+import { authorized, names, pathFor, Key } from "@/lib/integrations"
+import { Filters } from "../tool-frame"
+import { OrderDetails, timestamp, countdown } from "@/components/order-table"
+import { useContext, useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
 import Image from "next/image"
 import { Info, Clock3, ChevronDown, FileText, Printer, RotateCcw } from "lucide-react"
 import { Page, Empty } from "@/components/panel"
-import { money, Modal, SearchBox, Select } from "@/components/ops"
+import { Modal, Select } from "@/components/ops"
 import { useLocal } from "@/lib/local"
 import { product } from "@/lib/adapter"
 import { Order, orderList, queuePaths, queueNames } from "@/lib/operations"
@@ -33,23 +37,13 @@ function fields(o: Order) {
     o.tag,
   ]
 }
-function timestamp(offset: number) {
-  const minutes = 630 - offset
-  return (
-    "27/12 " + String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0")
-  )
-}
-function countdown(s: number) {
-  if (s <= 0) return "发货超时"
-  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":")
-}
 export default function Orders() {
   const queue = queuePaths.indexOf(usePathname().split("/")[2] || "pending")
   const [changes, setChanges] = useLocal<Record<string, Partial<Order>>>("p2.orders", {})
-  const [query, search] = useState(""),
-    [filters, setFilters] = useState(blank),
+  const { search: query, clear } = useContext(Filters)
+  const [detail, show] = useState<Order>()
+  useEffect(() => select([]), [query])
+  const [filters, setFilters] = useState(blank),
     [template, setTemplate] = useState("")
   const [selection, select] = useState<string[]>([]),
     [message, note] = useState("")
@@ -67,11 +61,12 @@ export default function Orders() {
   const rows = orderList(changes).filter(
     (o) =>
       o.queue === queue &&
-      (!ids.length || ids.some((s) => o.id.includes(s))) &&
+      (!ids.length || ids.some((s) => [o.id, o.sku, o.name].some((val) => val.toLowerCase().includes(s)))) &&
       filters.every((f, i) => !f || f === fields(o)[i]),
   )
   const picked = rows.filter((o) => selection.includes(o.id))
   function filter(next: string[]) {
+    requireAuth(undefined)
     setFilters(next)
     select([])
     note("")
@@ -84,7 +79,40 @@ export default function Orders() {
     if (name === templates[2]) next[6] = "优先"
     filter(next)
   }
-  function act(action: string, group: Order[]) {
+  const [required, requireAuth] = useState<Key>()
+  const [checking, check] = useState(false)
+  async function act(action: string, group: Order[]) {
+    if (checking) return
+    requireAuth(undefined)
+    note("")
+    menu([])
+    const key =
+      action === "开票"
+        ? "invoice"
+        : action === "取面单"
+          ? "ml"
+          : action === "3PL" || action === "推仓"
+            ? "warehouse"
+            : null
+    if (key) {
+      check(true)
+      try {
+        if (!(await authorized(key))) {
+          requireAuth(key)
+          return
+        }
+      } catch {
+        note("无法读取设置，请稍后重试")
+        return
+      } finally {
+        check(false)
+      }
+    }
+    if (action === "取面单" || action === "推仓") {
+      note("模拟" + action + "完成 " + group.length + " 单")
+      select([])
+      return
+    }
     const updated = { ...changes }
     let count = 0,
       blocked = 0
@@ -119,15 +147,7 @@ export default function Orders() {
     >
       <section className="panel orderFilters">
         <div>
-          <SearchBox
-            label="平台订单号，多个用逗号分隔"
-            value={query}
-            set={(s) => {
-              search(s)
-              select([])
-            }}
-          />
-          {labels.slice(0, 3).map((label, i) => (
+          {labels.map((label, i) => (
             <Select
               key={label}
               label={label}
@@ -139,26 +159,12 @@ export default function Orders() {
               }}
             />
           ))}
-        </div>
-        <div>
-          {labels.slice(3).map((label, i) => (
-            <Select
-              key={label}
-              label={label}
-              items={options[i + 3]}
-              value={filters[i + 3]}
-              set={(v) => {
-                setTemplate("")
-                filter(filters.map((s, j) => (i + 3 === j ? v : s)))
-              }}
-            />
-          ))}
           <Select label="筛选模板" items={templates} value={template} set={apply} />
           <button
             className="textLink"
             onClick={() => {
               apply("")
-              search("")
+              clear()
             }}
           >
             <RotateCcw size={14} />
@@ -171,8 +177,20 @@ export default function Orders() {
         <b>平台限制说明</b>
         {restriction}
       </div>
+      {required && (
+        <div className="notice limit" role="alert">
+          <Info size={16} />
+          请先在设置里完成 {names[required]} 授权
+          <Link className="textLink" href={pathFor(required)}>
+            前往设置 →
+          </Link>
+        </div>
+      )}
       <section className="panel orderPanel">
         <div className="tools">
+          <strong>
+            {queueNames[queue]} · {rows.length}
+          </strong>
           <span className="muted">已选 {picked.length} 单</span>
           <button className="outlineBtn" disabled={!picked.length} onClick={() => act("开票", picked)}>
             <FileText size={15} />
@@ -202,11 +220,12 @@ export default function Orders() {
                 />
               </th>
               {[
-                "产品",
-                "订单金额",
+                "产品 / 变体",
+                "金额 (R$)",
                 "收件人",
                 "平台订单号",
-                "下单 / 付款 / 剩余",
+                "下单 / 付款",
+                "剩余发货",
                 "物流方式",
                 "状态",
                 "操作",
@@ -229,57 +248,49 @@ export default function Orders() {
                   />
                 </td>
                 <td>
-                  <div className="orderProduct">
+                  <button className="orderProduct" onClick={() => show(o)} title={product(o.sku).name}>
                     <Image
-                      alt={product(o.sku).name}
+                      alt=""
                       src={"/products/" + product(o.sku).photo + ".jpg"}
-                      width={35}
-                      height={35}
+                      width={23}
+                      height={23}
                       unoptimized
                     />
-                    <div>
-                      <b>{o.sku}</b>
-                      <small>
-                        {money(o.price)} × {o.qty}
-                      </small>
-                      <small>{o.variant}</small>
-                    </div>
-                  </div>
+                    {o.sku} · {o.variant}
+                  </button>
+                </td>
+                <td title={o.price.toFixed(2) + " × " + o.qty}>{(o.price * o.qty).toFixed(2)}</td>
+                <td title={o.city}>{o.name}</td>
+                <td>
+                  <button className="idLink" onClick={() => show(o)}>
+                    {o.id}
+                  </button>{" "}
+                  <span
+                    className={"flag " + (o.tag === "Buffering" ? "hold" : o.tag === "加急" ? "loss" : "")}
+                  >
+                    {o.tag}
+                  </span>
+                </td>
+                <td title={timestamp(o.paid + 3) + " / " + timestamp(o.paid)}>
+                  {timestamp(o.paid + 3).slice(-5)} / {timestamp(o.paid).slice(-5)}
                 </td>
                 <td>
-                  <b>{money(o.price * o.qty)}</b>
-                </td>
-                <td>
-                  {o.name}
-                  <small>{o.city}</small>
-                </td>
-                <td>
-                  {o.id}
-                  <small>
-                    <span
-                      className={"badge " + (o.tag === "Buffering" ? "amber" : o.tag === "加急" ? "red" : "")}
-                    >
-                      {o.tag}
-                    </span>
-                  </small>
-                </td>
-                <td>
-                  <span>下单 {timestamp(o.paid + 3)}</span>
-                  <small>付款 {timestamp(o.paid)}</small>
-                  {queue !== 5 && (
+                  {queue === 5 ? (
+                    "—"
+                  ) : (
                     <div className={"timer " + (o.deadline - elapsed < 21600 ? "loss" : "")}>
                       <Clock3 size={13} />
                       {countdown(o.deadline - elapsed)}
                     </div>
                   )}
                 </td>
-                <td>
-                  {o.agency ? "Mercado Envios" : "3PL"}
-                  <small>{o.agency ? "Agências · 网点揽件" : o.warehouse}</small>
+                <td title={o.agency ? "Mercado Envios Agências · 网点揽件" : o.warehouse}>
+                  {o.agency ? "网点揽件" : "3PL"}
                 </td>
                 <td>
-                  <span className="badge">{queueNames[o.queue]}</span>
-                  <small>{o.printed ? "已打印" : "未打印"}</small>
+                  <span className="orderState" data-state={queueNames[o.queue]}>
+                    {queueNames[o.queue]}
+                  </span>
                 </td>
                 <td>
                   <div className="orderActions">
@@ -305,12 +316,13 @@ export default function Orders() {
         </table>
         {!rows.length && <Empty label="暂无匹配订单" />}
       </section>
+      {detail && <OrderDetails order={detail} elapsed={elapsed} close={() => show(undefined)} />}
       {!!more.length && (
         <Modal title={"订单操作 · " + more.length + " 单"} close={() => menu([])}>
           <div className="formBody">
             <p>仅更新本地模拟订单，不会调用物流、税务或打印服务。</p>
             <footer>
-              {["打印", "3PL", queue === 6 ? "恢复待分配" : "搁置"].map((a) => (
+              {["取面单", "推仓", "打印", "3PL", queue === 6 ? "恢复待分配" : "搁置"].map((a) => (
                 <button className="outlineBtn" key={a} onClick={() => act(a, more)}>
                   {a}
                 </button>
