@@ -3,6 +3,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import {
+  FileCheck2,
   LayoutDashboard,
   Package,
   Tags,
@@ -20,11 +21,13 @@ import {
 import { historyLog, readMock } from "@/lib/adapter"
 import { useLocal } from "@/lib/local"
 import { Order, orderList, queueNames, queuePaths, stockViews } from "@/lib/operations"
+import { useTax } from "@/components/tax"
 import Diagnostics from "./diagnostics"
 
 const nav = [
   ["工作台", "/", LayoutDashboard],
   ["商品与定价", "/pricing", Package],
+  ["税务待确认", "/tax/pending", FileCheck2],
   ["刊登", "", Tags],
   ["订单与售后", "/orders", ShoppingBag],
 
@@ -55,7 +58,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const inventory = path.startsWith("/inventory")
   const orders = path.startsWith("/orders")
   const [changes] = useLocal<Record<string, Partial<Order>>>("p2.orders", {})
-  const items = orderList(changes)
+  const { records } = useTax()
+  const items = orderList(changes, records)
   const queue = path.split("/")[2] || "pending"
   return (
     <>

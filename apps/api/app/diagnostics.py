@@ -32,9 +32,9 @@ def install_diagnostics(app: FastAPI):
         if development:
             recent.appendleft(item)
 
-    def failure(request, status, message, detail=None, headers=None):
+    def failure(request, status, message, detail=None, headers=None, code=None):
         trace_id = (headers or {}).get("X-Trace-Id") or uuid4().hex
-        code = f"HTTP_{status}"
+        code = code or f"HTTP_{status}"
         record("backend", request.url.path[:160], status, trace_id, code, message)
         response = JSONResponse(
             dict(code=code, message=message, trace_id=trace_id, detail=detail),
@@ -46,7 +46,7 @@ def install_diagnostics(app: FastAPI):
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
         message = exc.detail if isinstance(exc.detail, str) else "请求失败"
-        return failure(request, exc.status_code, message[:160], headers=exc.headers)
+        return failure(request, exc.status_code, message[:160], headers=exc.headers, code=getattr(exc, "code", None))
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError):

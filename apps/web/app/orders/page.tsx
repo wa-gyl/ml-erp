@@ -1,4 +1,5 @@
 "use client"
+import { api, useTax } from "@/components/tax"
 import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
 import Image from "next/image"
@@ -64,7 +65,8 @@ export default function Orders() {
     .split(/[,，]/)
     .map((s) => s.trim())
     .filter(Boolean)
-  const rows = orderList(changes).filter(
+  const { records } = useTax()
+  const rows = orderList(changes, records).filter(
     (o) =>
       o.queue === queue &&
       (!ids.length || ids.some((s) => o.id.includes(s))) &&
@@ -84,8 +86,9 @@ export default function Orders() {
     if (name === templates[2]) next[6] = "优先"
     filter(next)
   }
-  function act(action: string, group: Order[]) {
+  async function act(action: string, group: Order[]) {
     const updated = { ...changes }
+    let missing = 0
     let count = 0,
       blocked = 0
     for (const o of group) {
@@ -94,6 +97,20 @@ export default function Orders() {
         continue
       }
       if ((action === "开票" && o.invoiced) || (action === "打印" && o.printed)) continue
+      if (action === "开票" || (action === "3PL" && o.queue === 0)) {
+        const sku = records[o.sku]
+        if (!sku?.ncm) {
+          missing++
+          continue
+        }
+        try {
+          await api("skus/" + sku.id + "/invoice-queue", {}, true)
+        } catch (err) {
+          note((err as Error).message)
+          menu([])
+          return
+        }
+      }
       const patch: Partial<Order> =
         action === "开票"
           ? { invoiced: true, queue: o.queue === 1 ? 2 : o.queue }
@@ -110,7 +127,11 @@ export default function Orders() {
     setChanges(updated)
     menu([])
     select([])
-    note(`模拟${action}完成 ${count} 单` + (blocked ? ` · 已拦截 ${blocked} 单 Buffering 订单` : ""))
+    note(
+      `模拟${action}完成 ${count} 单` +
+        (missing ? ` · NCM_REQUIRED 缺 NCM ${missing} 单` : "") +
+        (blocked ? ` · 已拦截 ${blocked} 单 Buffering 订单` : ""),
+    )
   }
   return (
     <Page

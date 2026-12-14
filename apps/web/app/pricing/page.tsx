@@ -1,4 +1,8 @@
 "use client"
+import Link from "next/link"
+import { Sparkles } from "lucide-react"
+import { api, Notice, OwnerBar, useTax } from "@/components/tax"
+import { taxProducts } from "@/lib/taxProducts"
 import { useState } from "react"
 import Image from "next/image"
 import {
@@ -7,7 +11,6 @@ import {
   ArrowUpDown,
   Calculator,
   ChevronDown,
-  ChevronRight,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -18,7 +21,7 @@ import { Drawer, Empty, Page } from "@/components/panel"
 import { ProductTabs } from "@/components/ops"
 import ProductInfo from "@/components/product"
 
-const rows = readMock("products").map((p) => ({ ...p, ...quote(p), type: p.bom ? "组合SKU" : "SKU" }))
+const rows = taxProducts.map((p) => ({ ...p, ...quote(p), type: p.bom ? "组合SKU" : "SKU" }))
 const fields = {
   sku: "SKU",
   name: "商品名称",
@@ -132,11 +135,34 @@ export default function Pricing() {
   const [asc, setAsc] = useState(true)
   const [filter, setFilter] = useState("")
   const [search, setSearch] = useState("")
-  const visible = rows.filter(
-    (p) =>
-      (!filter || filter === p.status) &&
-      (p.sku + p.name).toLowerCase().includes(search.trim().toLowerCase()),
-  )
+  const { records, logged } = useTax()
+  const [ids, pick] = useState<number[]>([])
+  const [busy, posting] = useState(false)
+  const [result, note] = useState("")
+  const visible = rows
+    .filter((p, i) => i < readMock("products").length || records[p.sku])
+    .filter(
+      (p) =>
+        (!filter || filter === p.status) &&
+        (p.sku + p.name).toLowerCase().includes(search.trim().toLowerCase()),
+    )
+  const available = visible.flatMap((p) => {
+    const s = records[p.sku]
+    return s && !s.ncm ? [s.id] : []
+  })
+  const chosen = available.filter((id) => ids.includes(id))
+  async function enqueue() {
+    posting(true)
+    try {
+      const data = await api<{ queued: number }>("tax/batch", { sku_ids: chosen })
+      note(data.queued + " 件已进入后台队列")
+      pick([])
+    } catch (e) {
+      note((e as Error).message)
+    } finally {
+      posting(false)
+    }
+  }
   if (sort)
     visible.sort((a, b) => {
       const diff = ["price", "fixed", "margin"].includes(sort)
@@ -148,14 +174,26 @@ export default function Pricing() {
     <Page
       title="商品与定价"
       actions={
-        <button className="primary" onClick={() => setSelected(visible[0] || rows[0])}>
-          <Calculator size={16} />
-          定价试算器
-        </button>
+        <div className="rowTools">
+          <button className="outlineBtn" onClick={() => setSelected(visible[0] || rows[0])}>
+            <Calculator size={16} />
+            定价试算器
+          </button>
+          <button
+            className="primary"
+            disabled={chosen.length < 20 || chosen.length > 50 || busy}
+            onClick={enqueue}
+          >
+            <Sparkles size={16} />
+            AI 补全税务信息
+          </button>
+        </div>
       }
     >
       <ProductTabs />
-      <section className="panel catalog types">
+      <Notice />
+      <OwnerBar />
+      <section className="panel catalog types taxList">
         <div className="tools">
           <label className="search">
             <Search size={16} />
@@ -175,11 +213,28 @@ export default function Pricing() {
             </select>
             <ChevronDown size={14} />
           </label>
-          <span className="muted ml-auto">共 {visible.length} 件商品</span>
+          <span className="muted ml-auto" role="status">
+            {result || "已选 " + chosen.length + " / " + available.length + " 件 · 每批 20–50 件"}
+          </span>
+          <Link href="/tax/pending" className="textLink">
+            待确认队列 →
+          </Link>
         </div>
         <table>
           <thead>
             <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  aria-label="全选待补全商品"
+                  disabled={!available.length}
+                  checked={!!available.length && chosen.length === available.length}
+                  onChange={(e) => {
+                    note("")
+                    pick(e.target.checked ? available : [])
+                  }}
+                />
+              </th>
               {(Object.keys(fields) as Key[]).map((key) => {
                 const Icon = sort === key ? (asc ? ArrowUp : ArrowDown) : ArrowUpDown
                 return (
@@ -196,12 +251,29 @@ export default function Pricing() {
                   </th>
                 )
               })}
-              <th />
+              <th>税务信息</th>
             </tr>
           </thead>
           <tbody>
             {visible.map((p) => (
-              <tr key={p.sku} onClick={() => setSelected(p)}>
+              <tr
+                className={chosen.includes(records[p.sku]?.id) ? "picked" : ""}
+                key={p.sku}
+                onClick={() => setSelected(p)}
+              >
+                <td onClick={(e) => e.stopPropagation()}>
+                  <input
+                    type="checkbox"
+                    aria-label={p.sku}
+                    disabled={!records[p.sku] || !!records[p.sku].ncm}
+                    checked={chosen.includes(records[p.sku]?.id)}
+                    onChange={(e) => {
+                      note("")
+                      const id = records[p.sku].id
+                      pick(e.target.checked ? [...chosen, id] : chosen.filter((n) => n !== id))
+                    }}
+                  />
+                </td>
                 <td>{p.sku}</td>
                 <td>
                   <button>
@@ -217,7 +289,13 @@ export default function Pricing() {
                   <span className={"badge " + (p.status === "待调价" ? "amber" : "")}>{p.status}</span>
                 </td>
                 <td>
-                  <ChevronRight size={16} />
+                  {records[p.sku]?.ncm ? (
+                    <span className="badge">税务信息齐全</span>
+                  ) : logged ? (
+                    "待确认"
+                  ) : (
+                    "—"
+                  )}
                 </td>
               </tr>
             ))}

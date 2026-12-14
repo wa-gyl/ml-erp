@@ -12,3 +12,4 @@
 6. 前端里程碑交付前启动 Compose，实测首页与 /healthz，将真实首页截图提交到 docs/screenshots/，并在 PR 描述附图、验收命令和实际结果。M0 首页截图为 docs/screenshots/m0-home.png。
 7. v1 只做单租户、单店、单 owner JWT。必须拒绝选品、找款、竞品比价需求，也必须拒绝实现多租户（含 membership、RBAC、RLS、自助注册与计费）。参见 [ADR 0002](docs/adr/0002-single-tenant-first.md)。
 8. 每张业务表保留 tenant_id、store_id，所有业务读写使用 current_tenant() 派生的范围，禁止接收客户端指定的租户或店铺。保留 PlatformAdapter 和 raw → normalized → derived 分层。所有授权凭证、原始令牌报文均须加密，禁止写入明文日志或返回前端。
+9. Agent 可产出建议，不能代替人工确认。合规字段写库必须过 approval，由 owner 显式批准并留存审计记录。NCM 只给章节以上参考，不编造编码。八位候选只能引用本地目录原码，未命中时返回空候选和缺失参数。参见 [M4.5 产品决策](docs/DECISIONS.md)。
