@@ -55,16 +55,6 @@
 .toolsV3 .task small{margin:0}
 .toolsV3 .task button>span{width:14px;height:14px;border-radius:3px}
 .toolsV3 .noMatch{padding:20px;color:var(--muted);text-align:center}
-.toolsV3 .readOnly,.toolsV3 .readOnly a,.toolsV3 .statusTabs,.toolsV3 .statusTabs button,.toolsV3 .orderData footer{display:flex;align-items:center;gap:8px}
-.toolsV3 .readOnly{background:#edf4ff;border:1px solid #cfdeff;border-radius:5px;padding:9px 13px;margin-bottom:12px}
-.toolsV3 .readOnly a,.toolsV3 .readOnly svg{color:var(--green)}
-.toolsV3 .readOnly a{margin-left:auto;gap:5px}
-.toolsV3 .statusTabs{padding:0 14px;gap:24px}
-.toolsV3 .statusTabs button{height:44px;border-bottom:2px solid transparent}
-.toolsV3 .statusTabs span{font:12px var(--mono);padding:2px 5px;border-radius:4px;background:var(--paper)}
-.toolsV3 .statusTabs [aria-pressed=true]{border-color:var(--green);color:var(--green);font-weight:600}
-.toolsV3 .statusTabs [aria-pressed=true] span{background:#edf3ff}
-.toolsV3 .statusTabs small{margin-left:auto;color:var(--muted);font-size:12px}
 .toolsV3 .orderData table{width:100%;white-space:nowrap;text-align:left;font-size:13px}
 .toolsV3 .orderData :is(th,td){padding:0 6px;height:32px;border-bottom:1px solid var(--edge)}
 .toolsV3 .orderData :is(th,td):first-child{padding-left:14px}
@@ -79,12 +69,38 @@
 .toolsV3 .orderState{display:inline-block;font-size:12px;line-height:20px;padding:0 7px;border-radius:4px;color:var(--muted);background:#f1f2f4}
 .toolsV3 [data-state="待发货"]{color:#a25c00;background:#fff4df}
 .toolsV3 [data-state="已发货"]{color:#118358;background:#e6f7ef}
-.toolsV3 .orderData footer{justify-content:flex-end;height:46px;padding:0 14px;color:var(--muted)}
-.toolsV3 .orderData footer button{width:25px;height:25px;display:grid;place-items:center;border:1px solid var(--edge);border-radius:4px}
-.toolsV3 .orderData footer [aria-current]{color:var(--green);border-color:var(--green)}
-.toolsV3 .orderData footer button:disabled{opacity:.4;cursor:not-allowed}
 .toolsV3 .sheetTitle{height:52px}
-.toolsV3 .orderData dl{padding:10px 22px}
-.toolsV3 .orderData dl div{display:flex;justify-content:space-between;border-bottom:1px solid var(--edge);padding:10px 0}
-.toolsV3 .orderData dt{color:var(--muted)}
-.toolsV3 .orderData dd{font-family:var(--mono)}
+.toolsV3 .orderDetails{padding:10px 22px}
+.toolsV3 .orderDetails div{display:flex;justify-content:space-between;border-bottom:1px solid var(--edge);padding:10px 0}
+.toolsV3 .orderDetails dt{color:var(--muted)}
+.toolsV3 .orderDetails dd{font-family:var(--mono)}
+.toolsV3 .toolRail nav details em{margin-left:auto;background:var(--paper);color:var(--muted);font:12px/18px var(--mono)}
+.toolsV3 .toolRail nav [aria-current] em{background:white;color:var(--green)}
+.toolsV3 .toolRail nav details a{height:30px;margin-bottom:1px}
+.toolsV3 .toolRail nav a,.toolsV3 .toolRail summary,.toolsV3 .toolRail nav button{height:34px}
+.toolsV3 .orderFilters{padding:10px 12px}
+.toolsV3 .orderFilters>div{gap:8px}
+.toolsV3 .pick{min-width:0}
+.toolsV3 .pick select{height:30px;border-radius:6px;border-color:var(--edge);padding:0 22px 0 8px;text-overflow:ellipsis}
+.toolsV3 .pick svg{right:7px}
+.toolsV3 .limit{padding:8px 12px;margin:10px 0;border-radius:6px;background:#fff9eb;color:#875510}
+.toolsV3 .orderPanel .tools{padding:10px 12px}
+.toolsV3 .orders :is(td,th){font-size:13px;line-height:18px;height:32px;padding:0 5px;border-color:var(--edge)}
+.toolsV3 .orders :is(td,th):first-child{padding-left:12px}
+.toolsV3 .orders :is(td,th):last-child{padding-right:10px}
+.toolsV3 .orders th{background:#f6f8fb;color:var(--muted)}
+.toolsV3 .orders :is(td,th):is(:nth-child(3),:nth-child(6),:nth-child(7)){text-align:right}
+.toolsV3 .orders td:is(:nth-child(3),:nth-child(6),:nth-child(7)),.toolsV3 .idLink,.toolsV3 .orderProduct{font-family:var(--mono)}
+.toolsV3 .orders tr:hover{background:#f2f6ff}
+.toolsV3 .orders tr:has(input:checked){background:#edf4ff}
+.toolsV3 .orderProduct{gap:5px}
+.toolsV3 .orderProduct img{border-radius:4px}
+.toolsV3 .idLink,.toolsV3 .orderProduct:hover{color:var(--green)}
+.toolsV3 .flag{padding:2px 4px;border-radius:4px;background:#f1f3f6;font-size:12px;color:var(--muted)}
+.toolsV3 .hold{background:#fff4df;color:#965400}
+.toolsV3 .timer{margin:0;justify-content:end;color:var(--ink);font-weight:400}
+.toolsV3 .orderActions{display:flex;gap:9px}
+.toolsV3 .orderActions button:disabled{color:#969da9;cursor:not-allowed}
+.toolsV3 .orderActions button:not(:disabled):hover{text-decoration:underline;color:var(--green)}
+.toolsV3 .p2modal{border-radius:6px}
+.toolsV3 .orderDetails div{padding:8px 0}

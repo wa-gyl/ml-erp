@@ -1,168 +1,137 @@
 "use client"
-import { useContext, useEffect, useState } from "react"
+import { useContext, useState, useEffect } from "react"
 import Link from "next/link"
-import { ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react"
+import { ChevronRight, ShoppingBag } from "lucide-react"
 import { Filters } from "@/app/tool-frame"
-import { readMock } from "@/lib/adapter"
+import { Order, orderList, queueNames } from "@/lib/operations"
+import { useLocal } from "@/lib/local"
+import { product } from "@/lib/adapter"
+import { money } from "./ops"
 import { Drawer, Empty } from "./panel"
-
-const orders = readMock("orders")
-type Order = (typeof orders)[number]
-const tabs = ["全部", "待发货", "已发货", "已取消"]
-const headers = [
-  "平台单号",
-  "SKU / 变体",
-  "金额 (R$)",
-  "省 / 城市",
-  "下单时间",
-  "发货倒计时",
-  "当前状态",
-  "物流方式",
-  "追踪号",
-]
-function status(o: Order) {
-  if (o.status === "cancelled") return "已取消"
-  if (["shipped", "delivered"].includes(o.shipping.status)) return "已发货"
-  return o.status === "paid" ? "待发货" : o.status
+export function timestamp(offset: number) {
+  const minutes = 630 - offset
+  return (
+    "27/12 " + String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0")
+  )
 }
-// The local snapshot uses São Paulo time. Keep the clock running across filters and refreshes.
-const snapshot = "2026-12-27T10:30:00-03:00"
-const start = Date.now()
-function remaining(o: Order, elapsed: number) {
-  if (status(o) !== "待发货" || !o.shipping.deadline) return "—"
-  const seconds = Math.floor((Date.parse(o.shipping.deadline) - Date.parse(snapshot)) / 1000) - elapsed
-  if (seconds <= 0) return "已超时"
-  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+export function countdown(s: number) {
+  if (s <= 0) return "发货超时"
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
     .map((n) => String(n).padStart(2, "0"))
     .join(":")
 }
-function cells(o: Order, elapsed: number) {
-  const date = o.date_created
-  return [
-    o.id,
-    o.sku + " · " + o.variant,
-    (o.price * o.qty).toFixed(2),
-    o.city.split(" · ").reverse().join(" · "),
-    date.slice(5, 10) + " " + date.slice(11, 16),
-    remaining(o, elapsed),
-    status(o),
-    o.shipping.method,
-    o.shipping.tracking_number || "—",
+
+export function OrderDetails({
+  order: o,
+  elapsed,
+  close,
+}: {
+  order: Order
+  elapsed: number
+  close: () => void
+}) {
+  const fields = [
+    ["平台订单号", o.id],
+    ["平台 / 店铺", o.platform + " · " + o.store],
+    ["标签", o.tag],
+    ["状态", queueNames[o.queue]],
+    ["商品", product(o.sku).name],
+    ["SKU / 变体", o.sku + " · " + o.variant],
+    ["单价 × 数量", money(o.price) + " × " + o.qty],
+    ["订单金额", money(o.price * o.qty)],
+    ["收件人", o.name],
+    ["城市 / 省", o.city],
+    ["下单时间", timestamp(o.paid + 3)],
+    ["付款时间", timestamp(o.paid)],
+    ["剩余发货", o.queue === 5 ? "—" : countdown(o.deadline - elapsed)],
+    ["仓库", o.warehouse],
+    ["物流方式", o.agency ? "Mercado Envios Agências · 网点揽件" : "3PL"],
+    ["发票", o.invoiced ? "已开票" : "未开票"],
+    ["打印状态", o.printed ? "已打印" : "未打印"],
   ]
+  return (
+    <Drawer title="订单详情" close={close}>
+      <dl className="orderDetails">
+        {fields.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Drawer>
+  )
 }
-export function OrderTable({ preview = false }: { preview?: boolean }) {
-  const { period, search, revision } = useContext(Filters)
-  const [tab, select] = useState("全部")
-  const [current, go] = useState(1)
+
+export function OrderTable() {
+  const { search } = useContext(Filters)
+  const [changes] = useLocal<Record<string, Partial<Order>>>("p2.orders", {})
   const [selected, open] = useState<Order>()
   const [elapsed, tick] = useState(0)
   useEffect(() => {
-    const update = () => tick(Math.floor((Date.now() - start) / 1000))
-    update()
-    const timer = setInterval(update, 1000)
+    const start = Date.now()
+    const timer = setInterval(() => tick(Math.floor((Date.now() - start) / 1000)), 1000)
     return () => clearInterval(timer)
-  }, [revision])
-  useEffect(() => go(1), [period, search, tab])
-  const since = Date.parse(snapshot.slice(0, 10) + "T00:00:00-03:00") - [0, 6, 29][period] * 86400000
-  const list = orders.filter(
-    (o) =>
-      Date.parse(o.date_created) >= since &&
-      [o.id, o.sku, o.variant, o.city, o.shipping.tracking_number].join(" ").toLowerCase().includes(search),
-  )
-  const rows = list.filter((o) => tab === "全部" || status(o) === tab)
-  const size = preview ? 7 : 15
-  const pages = Math.max(1, Math.ceil(rows.length / size))
-  const page = Math.min(pages, current)
+  }, [])
+  const rows = orderList(changes)
+    .filter((o) => [o.id, o.sku, o.variant, o.name, o.city].join(" ").toLowerCase().includes(search))
+    .slice(0, 7)
   return (
     <section className="panel orderData">
-      {preview ? (
-        <div className="sectionHead">
-          <h2>
-            <ShoppingBag />
-            最近订单
-          </h2>
-          <Link href="/orders" className="textLink">
-            全部订单 <ChevronRight size={14} />
-          </Link>
-        </div>
-      ) : (
-        <div className="statusTabs">
-          {tabs.map((t) => (
-            <button key={t} aria-pressed={tab === t} onClick={() => select(t)}>
-              {t}
-              <span>{t === "全部" ? list.length : list.filter((o) => status(o) === t).length}</span>
-            </button>
-          ))}
-          <small>Mercado Livre · 巴西时间 (BRT)</small>
-        </div>
-      )}
+      <div className="sectionHead">
+        <h2>
+          <ShoppingBag />
+          最近订单
+        </h2>
+        <Link href="/orders" className="textLink">
+          订单与售后
+          <ChevronRight size={14} />
+        </Link>
+      </div>
       <table>
         <thead>
           <tr>
-            {headers.map((h) => (
+            {[
+              "平台单号",
+              "SKU / 变体",
+              "金额 (R$)",
+              "收件人",
+              "下单时间",
+              "剩余发货",
+              "当前状态",
+              "物流方式",
+              "打印状态",
+            ].map((h) => (
               <th key={h}>{h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.slice((page - 1) * size, page * size).map((o) => (
+          {rows.map((o) => (
             <tr key={o.id} onClick={() => open(o)}>
-              {cells(o, elapsed).map((v, i) => (
-                <td key={headers[i]}>
-                  {i === 0 ? (
-                    <button>{v}</button>
-                  ) : i === 6 ? (
-                    <span className="orderState" data-state={v}>
-                      {v}
-                    </span>
-                  ) : i === 5 && v !== "—" && !/^(0[6-9]|[1-9])/.test(v) ? (
-                    <span className="loss">{v}</span>
-                  ) : (
-                    v
-                  )}
-                </td>
-              ))}
+              <td>
+                <button>{o.id}</button>
+              </td>
+              <td>
+                {o.sku} · {o.variant}
+              </td>
+              <td>{(o.price * o.qty).toFixed(2)}</td>
+              <td>{o.name}</td>
+              <td>{timestamp(o.paid + 3)}</td>
+              <td>{o.queue === 5 ? "—" : countdown(o.deadline - elapsed)}</td>
+              <td>
+                <span className="orderState" data-state={queueNames[o.queue]}>
+                  {queueNames[o.queue]}
+                </span>
+              </td>
+              <td>{o.agency ? "网点揽件" : "3PL"}</td>
+              <td>{o.printed ? "已打印" : "未打印"}</td>
             </tr>
           ))}
         </tbody>
       </table>
       {!rows.length && <Empty label="暂无匹配订单" />}
-      {!preview && (
-        <footer>
-          共 {rows.length} 条　每页 {size} 条
-          <button aria-label="上一页" disabled={page === 1} onClick={() => go(page - 1)}>
-            <ChevronLeft size={14} />
-          </button>
-          {Array.from({ length: pages }, (_, i) => (
-            <button key={i} aria-current={page === i + 1 ? "page" : undefined} onClick={() => go(i + 1)}>
-              {i + 1}
-            </button>
-          ))}
-          <button aria-label="下一页" disabled={page === pages} onClick={() => go(page + 1)}>
-            <ChevronRight size={14} />
-          </button>
-        </footer>
-      )}
-      {selected && (
-        <Drawer title="订单详情" close={() => open(undefined)}>
-          <dl>
-            {cells(selected, elapsed).map((v, i) => (
-              <div key={headers[i]}>
-                <dt>{headers[i]}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-            <div>
-              <dt>ML 订单状态</dt>
-              <dd>{selected.status}</dd>
-            </div>
-            <div>
-              <dt>ML 物流状态</dt>
-              <dd>{selected.shipping.status}</dd>
-            </div>
-          </dl>
-        </Drawer>
-      )}
+      {selected && <OrderDetails order={selected} elapsed={elapsed} close={() => open(undefined)} />}
     </section>
   )
 }

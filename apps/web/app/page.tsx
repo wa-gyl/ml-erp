@@ -145,7 +145,7 @@ export default function Home() {
           )}
         </section>
       </div>
-      <OrderTable preview />
+      <OrderTable />
       {selected && (
         <Drawer close={() => select(undefined)} title="异常详情">
           <div className="detail">

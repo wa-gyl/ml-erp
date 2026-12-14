@@ -2,18 +2,20 @@
 import Link from "next/link"
 import { createContext, useState } from "react"
 import { CalendarDays, ChevronDown, Layers, RefreshCw, Search, Store, type LucideIcon } from "lucide-react"
-import { stockViews } from "@/lib/operations"
+import { usePathname } from "next/navigation"
+import { useLocal } from "@/lib/local"
+import { stockViews, Order, orderList, queueNames, queuePaths } from "@/lib/operations"
 import Diagnostics from "./diagnostics"
 import "./tools.css"
 
-export const Filters = createContext({ period: 0, search: "", revision: 0 })
+export const Filters = createContext({ period: 0, search: "", clear: () => {} })
 const groups: Record<string, readonly (readonly string[])[]> = {
   "/pricing": [
     ["商品列表", "/pricing"],
     ["配对管理", "/pricing/mapping"],
   ],
   "/inventory": stockViews,
-  "/orders": [["订单状态看板", "/orders"]],
+  "/orders": queueNames.map((name, i) => [name, i === 2 ? "/orders" : "/orders/" + queuePaths[i]]),
 }
 
 export function ToolFrame({
@@ -29,9 +31,11 @@ export function ToolFrame({
 }) {
   const [period, setPeriod] = useState(orders ? 1 : 0)
   const [search, setSearch] = useState("")
-  const [revision, refresh] = useState(0)
+  const [changes] = useLocal<Record<string, Partial<Order>>>("p2.orders", {})
+  const items = orderList(changes)
   const [updated, setUpdated] = useState("")
-  const active = orders ? "/orders" : "/"
+  const path = usePathname()
+  const active = path === "/orders/pending" ? "/orders" : path
   return (
     <div className="toolsV3">
       <aside className="toolRail">
@@ -56,14 +60,15 @@ export function ToolFrame({
               )
             if (groups[href])
               return (
-                <details key={name} open={active === href}>
+                <details key={name} open={orders && href === "/orders"}>
                   <summary>
                     {label}
                     <ChevronDown size={14} />
                   </summary>
-                  {groups[href].map(([title, url]) => (
+                  {groups[href].map(([title, url], index) => (
                     <Link href={url} key={url} aria-current={active === url ? "page" : undefined}>
                       {title}
+                      {href === "/orders" && <em>{items.filter((o) => o.queue === index).length}</em>}
                     </Link>
                   ))}
                 </details>
@@ -86,7 +91,7 @@ export function ToolFrame({
         <header className="bar">
           <label>
             <Store size={15} />
-            <select aria-label="店铺">
+            <select aria-label="当前店铺">
               <option>HLSBRASIL</option>
             </select>
           </label>
@@ -104,8 +109,8 @@ export function ToolFrame({
             <Search size={15} />
             <input
               type="search"
-              aria-label="搜索"
-              placeholder={orders ? "搜索单号、SKU、追踪号" : "搜索异常、待办、SKU 或单号"}
+              aria-label={orders ? "平台订单号，多个用逗号分隔" : "搜索"}
+              placeholder={orders ? "订单号（逗号分隔）、SKU、收件人" : "搜索异常、待办、SKU 或单号"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -113,7 +118,7 @@ export function ToolFrame({
           <button
             className="outlineBtn"
             onClick={() => {
-              refresh((v) => v + 1)
+              window.dispatchEvent(new Event("storage"))
               setUpdated(new Date().toLocaleTimeString("zh-CN", { hour12: false }))
             }}
           >
@@ -123,7 +128,7 @@ export function ToolFrame({
           <small role="status">{updated && "已刷新 " + updated}</small>
           <Diagnostics inventory={false} />
         </header>
-        <Filters.Provider value={{ period, search: search.trim().toLowerCase(), revision }}>
+        <Filters.Provider value={{ period, search: search.trim().toLowerCase(), clear: () => setSearch("") }}>
           {children}
         </Filters.Provider>
       </section>
