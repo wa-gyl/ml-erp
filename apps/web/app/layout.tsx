@@ -1,4 +1,5 @@
 import "./globals.css"
+import "./p2.css"
 import Shell from "./shell"
 
 export const metadata = { title: "ML ERP · HLSBRASIL" }

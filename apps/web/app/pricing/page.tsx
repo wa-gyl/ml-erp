@@ -12,15 +12,17 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react"
-import { Product, readMock } from "@/lib/adapter"
+import { Product, product as findProduct, readMock } from "@/lib/adapter"
 import { quote } from "@/lib/pricing"
 import { Drawer, Empty, Page } from "@/components/panel"
+import { ProductTabs } from "@/components/ops"
 import ProductInfo from "@/components/product"
 
-const rows = readMock("products").map((p) => ({ ...p, ...quote(p) }))
+const rows = readMock("products").map((p) => ({ ...p, ...quote(p), type: p.bom ? "组合SKU" : "SKU" }))
 const fields = {
   sku: "SKU",
   name: "商品名称",
+  type: "类型",
   fixed: "成本 (R$)",
   price: "建议挂牌价",
   margin: "净利率",
@@ -59,6 +61,17 @@ function CalculatorPanel({ product }: { product: Product }) {
   return (
     <div className="calc">
       <ProductInfo product={product} />
+      {product.bom && (
+        <section className="bom">
+          <h3>子件清单 · BOM</h3>
+          {product.bom.map((part) => (
+            <div key={part.sku}>
+              <ProductInfo product={findProduct(part.sku)} />
+              <b>× {part.qty}</b>
+            </div>
+          ))}
+        </section>
+      )}
       <div className="inputs">
         <label>单件重量 (kg){field("单件重量", draft.weight, (n) => set({ ...draft, weight: n }))}</label>
         <label>采购成本 (CNY){field("采购成本", draft.cost, (n) => set({ ...draft, cost: n }))}</label>
@@ -141,7 +154,8 @@ export default function Pricing() {
         </button>
       }
     >
-      <section className="panel catalog">
+      <ProductTabs />
+      <section className="panel catalog types">
         <div className="tools">
           <label className="search">
             <Search size={16} />
@@ -195,6 +209,7 @@ export default function Pricing() {
                     {p.name}
                   </button>
                 </td>
+                <td>{p.bom ? <span className="badge amber">{p.type}</span> : p.type}</td>
                 <td>{p.fixed}</td>
                 <td>R$ {p.price.toFixed(2)}</td>
                 <td>{p.margin}%</td>

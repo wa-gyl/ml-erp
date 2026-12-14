@@ -13,18 +13,26 @@ import {
   ChevronDown,
   Check,
   Store,
+  Truck,
+  Headphones,
+  ChevronLeft,
 } from "lucide-react"
 import { historyLog, readMock } from "@/lib/adapter"
+import { useLocal } from "@/lib/local"
+import { Order, orderList, queueNames, queuePaths, stockViews } from "@/lib/operations"
 import Diagnostics from "./diagnostics"
 
 const nav = [
   ["工作台", "/", LayoutDashboard],
   ["商品与定价", "/pricing", Package],
   ["刊登", "", Tags],
-  ["订单与售后", "", ShoppingBag],
-  ["数据看板", "", ChartNoAxesCombined],
+  ["订单与售后", "/orders", ShoppingBag],
+
   ["审批中心", "/approvals", ClipboardCheck],
   ["库存", "/inventory", Warehouse],
+  ["采购", "/purchase", Truck],
+  ["客服", "/customer", Headphones],
+  ["数据看板", "", ChartNoAxesCombined],
 ] as const
 
 export default function Shell({ children }: { children: React.ReactNode }) {
@@ -44,7 +52,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("storage", update)
     }
   }, [])
-  const inventory = path === "/inventory"
+  const inventory = path.startsWith("/inventory")
+  const orders = path.startsWith("/orders")
+  const [changes] = useLocal<Record<string, Partial<Order>>>("p2.orders", {})
+  const items = orderList(changes)
+  const queue = path.split("/")[2] || "pending"
   return (
     <>
       <aside className="rail">
@@ -56,26 +68,61 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </svg>
           ML ERP
         </Link>
-        <nav>
-          {nav.map(([name, href, Icon]) => {
-            const inner = (
-              <>
-                <Icon size={19} />
-                {name}
-                {href === "/approvals" && count > 0 && <b>{count}</b>}
-              </>
-            )
-            return href ? (
-              <Link key={name} href={href} aria-current={path === href ? "page" : undefined}>
-                {inner}
-              </Link>
-            ) : (
-              <button key={name} disabled title="后续里程碑开放">
-                {inner}
-              </button>
-            )
-          })}
-        </nav>
+        {inventory || orders ? (
+          <div className="subnav">
+            <Link className="back" href="/">
+              <ChevronLeft size={15} />
+              全部模块
+            </Link>
+            <h2>
+              {orders ? <ShoppingBag /> : <Warehouse />}
+              {orders ? "订单与售后" : "库存"}
+            </h2>
+            <nav>
+              {orders
+                ? queueNames.map((name, i) => (
+                    <Link
+                      key={name}
+                      href={i === 2 ? "/orders" : "/orders/" + queuePaths[i]}
+                      aria-current={queuePaths[i] === queue ? "page" : undefined}
+                    >
+                      {name}
+                      <b>{items.filter((o) => o.queue === i).length}</b>
+                    </Link>
+                  ))
+                : stockViews.map(([name, href]) => (
+                    <Link key={name} href={href} aria-current={href === path ? "page" : undefined}>
+                      {name}
+                    </Link>
+                  ))}
+            </nav>
+          </div>
+        ) : (
+          <nav>
+            {nav.map(([name, href, Icon]) => {
+              const inner = (
+                <>
+                  <Icon size={19} />
+                  {name}
+                  {href === "/approvals" && count > 0 && <b>{count}</b>}
+                </>
+              )
+              return href ? (
+                <Link
+                  key={name}
+                  href={href}
+                  aria-current={path === href || path.startsWith(href + "/") ? "page" : undefined}
+                >
+                  {inner}
+                </Link>
+              ) : (
+                <button key={name} disabled title="后续里程碑开放">
+                  {inner}
+                </button>
+              )
+            })}
+          </nav>
+        )}
         <div className="profile">
           <span>H</span>
           <div>
@@ -111,7 +158,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </div>
             )}
           </div>
-          <Diagnostics inventory={inventory} />
+          <Diagnostics inventory={false} />
         </header>
         {children}
       </div>

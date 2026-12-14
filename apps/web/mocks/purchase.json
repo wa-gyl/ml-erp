@@ -1,0 +1,72 @@
+[
+  {
+    "id": "PO-261227-06",
+    "supplier": "深圳星悦电子",
+    "count": 8,
+    "total": 28640,
+    "state": "在途",
+    "received": 180,
+    "units": 480,
+    "date": "27/12/2026"
+  },
+  {
+    "id": "PO-261227-05",
+    "supplier": "永康森野家居",
+    "count": 4,
+    "total": 12980.5,
+    "state": "待下单",
+    "received": 0,
+    "units": 320,
+    "date": "27/12/2026"
+  },
+  {
+    "id": "PO-261226-04",
+    "supplier": "东莞禾信数码",
+    "count": 12,
+    "total": 34960,
+    "state": "已下单",
+    "received": 0,
+    "units": 640,
+    "date": "26/12/2026"
+  },
+  {
+    "id": "PO-261225-03",
+    "supplier": "中山明朗照明",
+    "count": 6,
+    "total": 17680,
+    "state": "在途",
+    "received": 270,
+    "units": 360,
+    "date": "25/12/2026"
+  },
+  {
+    "id": "PO-261224-02",
+    "supplier": "义乌轻旅户外",
+    "count": 3,
+    "total": 8456,
+    "state": "已到仓",
+    "received": 240,
+    "units": 240,
+    "date": "24/12/2026"
+  },
+  {
+    "id": "PO-261222-01",
+    "supplier": "深圳星悦电子",
+    "count": 9,
+    "total": 21280.8,
+    "state": "已到仓",
+    "received": 520,
+    "units": 520,
+    "date": "22/12/2026"
+  },
+  {
+    "id": "PO-261221-08",
+    "supplier": "永康森野家居",
+    "count": 7,
+    "total": 16250,
+    "state": "已到仓",
+    "received": 300,
+    "units": 300,
+    "date": "21/12/2026"
+  }
+]

@@ -1,0 +1,66 @@
+[
+  {
+    "sku": "HL-AU-001",
+    "listing": "MLB 3987210542",
+    "variant": "黑色 · 标准款",
+    "unit": "SP-AU-1001",
+    "source": "南美星 WMS",
+    "time": "10:32"
+  },
+  {
+    "sku": "HL-HM-028",
+    "listing": "MLB 4158620913",
+    "variant": "松石绿 · 500ml",
+    "unit": "",
+    "source": "南美星 WMS",
+    "time": "10:29"
+  },
+  {
+    "sku": "HL-EL-016",
+    "listing": "MLB 3962084125",
+    "variant": "白色 · 42mm",
+    "unit": "GR-EL-2016",
+    "source": "Guarulhos WMS",
+    "time": "10:25"
+  },
+  {
+    "sku": "HL-LT-052",
+    "listing": "MLB 4210683519",
+    "variant": "深灰色 · 220V",
+    "unit": "SP-LT-1052",
+    "source": "南美星 WMS",
+    "time": "10:18"
+  },
+  {
+    "sku": "HL-AU-017",
+    "listing": "MLB 3821960524",
+    "variant": "黑色 · 便携版",
+    "unit": "SP-AU-1017",
+    "source": "南美星 WMS",
+    "time": "10:10"
+  },
+  {
+    "sku": "HL-PC-034",
+    "listing": "MLB 4211475691",
+    "variant": "银白色 · 蓝牙",
+    "unit": "",
+    "source": "Guarulhos WMS",
+    "time": "10:06"
+  },
+  {
+    "sku": "HL-SP-083",
+    "listing": "MLB 3894152776",
+    "variant": "白橙色 · 40 码",
+    "unit": "GR-SP-2083",
+    "source": "Guarulhos WMS",
+    "time": "09:51"
+  },
+  {
+    "sku": "HL-CM-012",
+    "listing": "MLB 3990185823",
+    "variant": "复古白 · 套装",
+    "unit": "SP-LT-1052",
+    "source": "南美星 WMS",
+    "time": "09:45"
+  }
+]
