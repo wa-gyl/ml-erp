@@ -1,0 +1,86 @@
+.sp{margin:12px;height:calc(100vh - 108px);min-height:655px;display:flex;flex-direction:column;gap:10px}
+.spFlex,.sp button,.sp label,.spTemplate,.spSwitch,.spDue,.spUrgent{display:flex;align-items:center;gap:7px}
+.sp button:hover,.sp button[aria-pressed=true],.spTemplate:hover{color:var(--blue)}
+.sp button:disabled{opacity:.55;cursor:not-allowed}
+.sp small{display:block;color:var(--muted);font-size:12px}
+.spBar,.spLayout{background:white;border:1px solid var(--edge);border-radius:6px}
+.spBar{padding:0 16px;gap:21px;height:48px}
+.spBar strong{font-size:16px;padding-right:16px;border-right:1px solid var(--edge)}
+.spBar button{height:100%;border-bottom:2px solid transparent}
+.spBar button[aria-pressed=true]{border-color:var(--blue);font-weight:bold}
+.spBar span{font-size:11px;background:#f0f3f8;padding:0 5px;border-radius:4px}
+.spBar select,.spOrder button,.spFoot button,.spTemplate,.spActions button,.sp dialog input,.sp dialog textarea{border:1px solid #dce2eb;border-radius:4px;padding:5px 10px}
+.spBar select{margin-left:auto;width:220px}
+.spLayout{display:grid;grid-template-columns:310px 1fr;overflow:hidden;flex:1}
+.spLayout aside,.spChat,.spClaim{overflow:auto;scrollbar-width:thin}
+.spLayout aside{border-right:1px solid var(--edge)}
+.spCap,.spHead{height:49px;padding:0 15px;border-bottom:1px solid var(--edge);flex-shrink:0}
+.spCap svg{margin-left:auto;background:#ffe661;border-radius:50%;padding:1px}
+.sp .spRow{width:100%;padding:11px 13px;text-align:left;border-bottom:1px solid var(--edge);gap:11px;align-items:start}
+.sp .spRow:hover,.spRow[aria-current=true]{background:#eff5ff;color:var(--ink)}
+.spRow[aria-current=true]{box-shadow:inset 3px 0 var(--blue)}
+.spAvatar{border-radius:50%;display:grid;place-items:center;width:33px;height:33px;flex:none;color:#39548b;background:#dceaff;font-weight:600;position:relative}
+.spAvatar svg[aria-label]{position:absolute;right:-3px;bottom:-4px;padding:2px;background:#ffe562;border-radius:50%;color:#1b2437}
+.spRow>div{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+.spRow .spFlex,.spTranslated,.sp dialog .spFlex{justify-content:space-between}
+.spRow em{font:11px/17px Arial;min-width:17px;text-align:center;border-radius:10px;background:var(--blue);color:white}
+.spSummary{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#485772}
+.spTag{color:#2867cf;background:#eaf2ff;padding:2px 7px;border-radius:4px;font-size:12px}
+.spRow[aria-current=true] .spTag{background:#dceaff}
+.spUrgent,.spDue{font-size:12px;color:var(--muted);gap:4px}
+.spUrgent,.spError,.spNotice strong{color:#dc482c}
+.spThread{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.spHead b{font-size:15px}
+.spSwitch{margin-left:auto;gap:0}
+.spSwitch button{padding:5px 12px;border:1px solid var(--edge)}
+.spSwitch button[aria-pressed=true]{border-color:var(--blue);background:#f1f6ff}
+.spOrder{padding:10px 16px;gap:10px;border-bottom:1px solid var(--edge)}
+.spOrder img,.spEvidence img{border-radius:5px}
+.spOrder div{line-height:1.9}
+.spOrder div+div{padding-left:18px;border-left:1px solid var(--edge);margin-left:8px}
+.spOrder button:first-of-type{margin-left:auto}
+.spOrder button:last-child,.spComposer button,.spPreview{color:#2564de}
+.spChat,.spClaim{flex:1;padding:14px 18px;background:#f7f9fc}
+.spMsg{display:flex;align-items:start;gap:9px;margin-bottom:12px}
+.spMsg:last-child{margin:0}
+.spMsg>div{max-width:82%}
+.spBubble{margin-top:4px;padding:9px 12px;background:white;border-radius:0 9px 9px;border:1px solid var(--edge);overflow-wrap:anywhere}
+.spBubble button{color:#3463aa;font-size:11px;white-space:nowrap;margin-left:10px}
+.spTranslated{display:flex;gap:16px;border-top:1px dashed #d7dfeb;margin-top:6px;padding-top:6px;color:#465877}
+.spTranslated small{font-size:11px;white-space:nowrap}
+.spMsg.mine{flex-direction:row-reverse}
+.mine>div>small{text-align:right}
+.mine .spBubble{background:#e6f0ff;border-color:#d9e7fc;border-radius:9px 0 9px 9px}
+.mine .spAvatar,.sp .spPrimary,.sp .spPrimary:hover,.spActions button:first-child{background:var(--blue);color:white;border-color:var(--blue)}
+.spComposer{border-top:1px solid var(--edge);padding:12px 16px;font-size:12px}
+.spComposer>.spFlex:first-child{flex-wrap:wrap;max-height:63px;overflow:auto}
+.spTemplate{padding:3px 7px;gap:5px}
+.spTemplate button:last-child{color:#8593a8}
+.spComposer textarea{display:block;width:100%;resize:none;padding:9px 0;height:60px;font-size:13px;outline:none}
+.spPreview{max-height:55px;overflow:auto;padding:6px;background:#f2f7ff;margin-bottom:6px;overflow-wrap:anywhere}
+.spPreview button,.spError button{display:inline-flex;text-decoration:underline}
+.spError{background:#fff0ee;padding:4px}
+.spFoot label{cursor:pointer}
+.spFoot label:last-of-type{margin-left:auto}
+.spFoot button{font-size:13px;max-width:220px;overflow:hidden;white-space:nowrap}
+.spFoot button:last-child{padding-inline:20px}
+.spClaim{background:white;padding:18px}
+.spNotice{background:#fff7ec;border:1px solid #ffe5bd;color:#99531a;padding:12px;border-radius:5px}
+.spNotice span:last-child{margin-left:auto}
+.spNotice strong{font-size:18px}
+.spColumns{display:grid;grid-template-columns:55% 45%;margin:22px 0}
+.spColumns>div+div{border-left:1px solid var(--edge);padding-left:26px}
+.sp h3{font-size:14px;font-weight:bold;margin-bottom:14px}
+.sp dl{margin-bottom:16px}
+.sp dl div{display:flex;padding:6px 0}
+.sp dt{width:88px;color:var(--muted)}
+.spEvent{border-left:1px solid #c6d7ef;position:relative;padding:0 0 20px 16px;margin-left:5px}
+.spEvent:before{content:"";position:absolute;left:-5px;top:4px;width:9px;height:9px;background:var(--blue);border-radius:50%}
+.spActions{border-top:1px solid var(--edge);padding-top:15px;gap:12px}
+.spActions button{min-width:80px;justify-content:center}
+.sp dialog{margin:auto;padding:20px;width:400px;border-radius:8px;color:var(--ink)}
+.sp dialog::backdrop{background:#10204555}
+.sp dialog>*+*,.sp dialog form>*{display:block;margin-top:14px}
+.sp dialog input,.sp dialog textarea{width:100%}
+.sp dialog .spPrimary{padding:6px 14px;border-radius:4px}
+.sp p,.spEmpty{margin:auto;padding:16px;color:var(--muted)}
