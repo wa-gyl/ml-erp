@@ -20,7 +20,7 @@ import { readMock } from "@/lib/adapter"
 
 type Action = Change["action"]
 function describe(action: Action, value: string) {
-  if (["调竞价", "改预算", "改价"].includes(action)) return "R$ " + money(+value)
+  if (["调竞价", "改预算", "改售价"].includes(action)) return "R$ " + money(+value)
   if (action === "补货") return value + " 件"
   if (action === "改主图") return "商品图 " + value
   return value
@@ -50,13 +50,13 @@ export default function ActionPanel({
   const [input, edit] = useState<string>(),
     [confirm, ask] = useState(false),
     [notice, note] = useState("")
-  const cash = ["调竞价", "改预算", "改价"].includes(action)
+  const cash = ["调竞价", "改预算", "改售价"].includes(action)
   const initial =
     action === "调竞价"
       ? (Math.max(1, Math.round(c.bid * 0.9)) / 100).toFixed(2)
       : action === "改预算"
         ? (c.budget / 100).toFixed(2)
-        : action === "改价"
+        : action === "改售价"
           ? (c.price / 100).toFixed(2)
           : action === "改标题"
             ? c.name
@@ -71,7 +71,7 @@ export default function ActionPanel({
     ? Number(encoded) > 0 &&
       Number(encoded) < 1e10 &&
       /^\d+(\.\d{1,2})?$/.test(value) &&
-      +encoded !== (action === "改价" ? c.price : action === "调竞价" ? c.bid : c.budget)
+      +encoded !== (action === "改售价" ? c.price : action === "调竞价" ? c.bid : c.budget)
     : action === "补货"
       ? /^[1-9]\d{0,5}$/.test(value)
       : action === "改标题" || action === "改主图"
@@ -90,7 +90,7 @@ export default function ActionPanel({
         money(Math.abs(s.spend - spend) / days.length)
       : action === "改预算"
         ? "每日预算上限 R$ " + money(c.budget) + " → " + describe(action, encoded)
-        : action === "改价"
+        : action === "改售价"
           ? "假设销量和花费不变，ACOS " +
             pct(s.acos) +
             " → " +
@@ -102,7 +102,7 @@ export default function ActionPanel({
               : action === "否词"
                 ? "屏蔽该搜索词，所选时段关联花费 R$ " + money(s.spend)
                 : "将更新本地配置，销售影响：" + unavailable
-  const entries = actions.filter((a) => a !== (c.paused ? "暂停" : "开启"))
+  const entries = actions.filter((a) => a !== (c.paused ? "暂停" : "恢复"))
   function select(a: Action) {
     pick(a)
     edit(undefined)
@@ -113,7 +113,7 @@ export default function ActionPanel({
     const before =
       action === "暂停"
         ? "在投"
-        : action === "开启"
+        : action === "恢复"
           ? "暂停"
           : action === "否词"
             ? "未屏蔽"
@@ -125,7 +125,7 @@ export default function ActionPanel({
     const after =
       action === "暂停"
         ? "暂停"
-        : action === "开启"
+        : action === "恢复"
           ? "在投"
           : action === "否词"
             ? "已屏蔽 " + encoded
@@ -133,7 +133,7 @@ export default function ActionPanel({
               ? c.restock + Number(encoded) + " 件"
               : describe(action, encoded)
     commit({ sku: c.sku, action, value: encoded, time: Date.now(), before, after })
-    select("调竞价")
+    select(suggestion)
     note("已模拟执行" + action + "，已生成 24 / 48 小时复盘任务")
   }
   return (
@@ -149,7 +149,23 @@ export default function ActionPanel({
           </div>
         </div>
         <div>
-          花费 R$ {money(s.spend)}　·　{s.orders} 单　·　ACOS {pct(s.acos)}
+          {issue ? (
+            issue.evidence
+              .map(
+                (e) =>
+                  e.field +
+                  " " +
+                  (e.field === "花费" ? "R$ " + money(Number(e.value)) : Number(Number(e.value).toFixed(2))) +
+                  "（基准 " +
+                  (e.field === "花费" ? "R$ " + money(Number(e.benchmark)) : e.benchmark) +
+                  "）",
+              )
+              .join(" · ")
+          ) : (
+            <>
+              花费 R$ {money(s.spend)}　·　{s.orders} 单　·　ACOS {pct(s.acos)}
+            </>
+          )}
         </div>
         <div className="row6">
           {issue ? (
@@ -159,30 +175,39 @@ export default function ActionPanel({
               <small>{issue.estimatedImpact}</small>
             </>
           ) : (
-            <b>手动操作</b>
+            <b>{c.paused ? "已暂停 · 复盘" : "手动操作"}</b>
           )}
           <button className="btn6" aria-pressed={action === suggestion} onClick={() => select(suggestion)}>
             {suggestion}
           </button>
+          {issue?.reasonCode === "ACOS_OVER_TARGET" && (
+            <button className="btn6" aria-pressed={action === "暂停"} onClick={() => select("暂停")}>
+              暂停
+            </button>
+          )}
         </div>
-        <details>
-          <summary>其他操作</summary>{" "}
-          <div className="row6">
-            {entries
-              .filter((a) => a !== suggestion)
-              .map((a) => (
-                <button
-                  key={a}
-                  className="btn6"
-                  disabled={a === "否词" && c.negative}
-                  aria-pressed={a === action}
-                  onClick={() => select(a)}
-                >
-                  {a}
-                </button>
-              ))}
-          </div>
-        </details>
+        {!c.paused && (
+          <details>
+            <summary>其他操作</summary>{" "}
+            <div className="row6">
+              {entries
+                .filter(
+                  (a) => a !== suggestion && !(issue?.reasonCode === "ACOS_OVER_TARGET" && a === "暂停"),
+                )
+                .map((a) => (
+                  <button
+                    key={a}
+                    className="btn6"
+                    disabled={a === "否词" && c.negative}
+                    aria-pressed={a === action}
+                    onClick={() => select(a)}
+                  >
+                    {a}
+                  </button>
+                ))}
+            </div>
+          </details>
+        )}
         {notice && (
           <div role="status" className="green6">
             {notice}
@@ -205,7 +230,7 @@ export default function ActionPanel({
                 ))}
               </div>
             ) : (
-              !["暂停", "开启"].includes(action) && (
+              !["暂停", "恢复"].includes(action) && (
                 <label>
                   {action}
                   {cash ? " · BRL" : ""}

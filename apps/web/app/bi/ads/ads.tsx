@@ -112,7 +112,15 @@ function Trend({ points }: { points: (ReturnType<typeof stats> & { date: string 
 const main = ["spend", "sales", "acos", "roas"] as const
 const shift = (date: string, n: number) => new Date(Date.parse(date) + n * day).toISOString().slice(0, 10)
 export default function Ads({ risk }: { risk: boolean }) {
-  const [log, save] = useLocal<Change[]>("v6.ads", [])
+  const [stored, save] = useLocal<Change[]>("v6.ads", [])
+  const log = stored.map((x) => ({
+    ...x,
+    action: (String(x.action) === "改价"
+      ? "改售价"
+      : String(x.action) === "开启"
+        ? "恢复"
+        : x.action) as Change["action"],
+  }))
   const [rules] = useLocal("p2.rules", defaultRules)
   const [dim, group] = useState(0),
     [selected, select] = useState("")
@@ -145,7 +153,7 @@ export default function Ads({ risk }: { risk: boolean }) {
   }
   const button = (o: (typeof objects)[number]) => (
     <button className="btn6" onClick={() => select(o.item.sku)}>
-      {o.issue?.suggestedAction[0].button ?? "查看详情"}
+      {o.item.paused ? "复盘/恢复" : (o.issue?.suggestedAction[0].button ?? "查看详情")}
     </button>
   )
   return (
@@ -214,10 +222,7 @@ export default function Ads({ risk }: { risk: boolean }) {
           <div className="issueAd" key={o.item.sku}>
             <button onClick={() => select(o.item.sku)}>{o.item.campaign}</button>
             <span className="orange6">{o.issue?.message}</span>
-            <span className="dim6">
-              花费 R$ {money(o.s.spend)}
-              {o.item.paused ? " · 已暂停" : ""}
-            </span>
+            <span className="dim6">花费 R$ {money(o.s.spend)}</span>
             {button(o)}
           </div>
         ))}
@@ -239,27 +244,34 @@ export default function Ads({ risk }: { risk: boolean }) {
                 ))}
               </tr>
             </thead>
-            <tbody>
-              {objects.map((o) => {
-                const c = o.item
-                return (
-                  <tr key={c.sku} onClick={() => select(c.sku)}>
-                    <td>{[c.campaign, c.group, c.sku, c.term][dim]}</td>
-                    <td>{money(o.s.spend)}</td>
-                    <td>{o.s.orders}</td>
-                    <td>{pct(o.s.acos)}</td>
-                    <td>
-                      {length === 1 ? (
-                        <small>单日无趋势</small>
-                      ) : (
-                        <Spark points={o.days.map((d) => d.spend)} />
-                      )}
-                    </td>
-                    <td>{button(o)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
+            {[false, true].map((paused) => (
+              <tbody key={String(paused)}>
+                <tr>
+                  <th colSpan={6}>{paused ? "已暂停" : "在投"}</th>
+                </tr>
+                {objects
+                  .filter((o) => o.item.paused === paused)
+                  .map((o) => {
+                    const c = o.item
+                    return (
+                      <tr key={c.sku} onClick={() => select(c.sku)}>
+                        <td>{[c.campaign, c.group, c.sku, c.term][dim]}</td>
+                        <td>{money(o.s.spend)}</td>
+                        <td>{o.s.orders}</td>
+                        <td>{pct(o.s.acos)}</td>
+                        <td>
+                          {length === 1 ? (
+                            <small>单日无趋势</small>
+                          ) : (
+                            <Spark points={o.days.map((d) => d.spend)} />
+                          )}
+                        </td>
+                        <td>{button(o)}</td>
+                      </tr>
+                    )
+                  })}
+              </tbody>
+            ))}
           </table>
         </details>
       </section>
@@ -325,7 +337,12 @@ export default function Ads({ risk }: { risk: boolean }) {
         </details>
       </section>
       {picked && (
-        <ActionPanel {...picked} close={() => select("")} commit={(entry) => save([entry, ...log])} />
+        <ActionPanel
+          key={String(picked.item.paused)}
+          {...picked}
+          close={() => select("")}
+          commit={(entry) => save([entry, ...log])}
+        />
       )}
     </main>
   )

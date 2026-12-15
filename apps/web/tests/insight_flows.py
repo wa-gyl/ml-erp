@@ -22,12 +22,18 @@ with sync_playwright() as pw:
             counts = list(map(int, page.locator(".actionTiles strong").all_inner_texts()))
         if path == "/bi/ads":
             expect(page.locator(".issueAd")).to_have_count(counts[2])
+            expect(page.locator(".issueAd").filter(has_text="台灯")).to_have_count(0)
+            page.get_by_text("查看全部优化对象", exact=True).click()
+            lamp = page.locator(".adObjects tr").filter(has_text="台灯")
+            lamp.get_by_text("复盘/恢复").click()
+            expect(page.locator("dialog")).not_to_contain_text("改售价")
+            page.keyboard.press("Escape")
             for n in (7, 14, 30):
                 page.get_by_text(f"近{n}天", exact=True).click()
-                expect(note).to_contain_text(f"所选 {n} 天")
+                expect(note).to_contain_text("整体")
                 count = page.locator(".issueAd").count()
                 assert count <= 5
-                expect(note).to_contain_text(f"{count} 条广告")
+                expect(note).to_contain_text(f"{count} 条在投活动")
 
     assert not requests, requests
     page.goto(base + "/orders?risk=urgent")

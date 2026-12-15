@@ -82,10 +82,10 @@ test("one campaign counted once, paused spend excluded from projection", () => {
   )
   assert.deepEqual(
     rows.map((x) => x.priority),
-    [500, 300, 0],
+    [300, 0, 0],
   )
-  assert.match(adConclusion(rows, 15, false), /3 条.*R\$ 6\.00/)
-  assert.match(adConclusion(rows, 30, true), /2 条.*R\$ 3\.00/)
+  assert.match(adConclusion(rows, 15, false), /2 条.*R\$ 6\.00/)
+  assert.match(adConclusion(rows, 30, true), /1 条.*R\$ 3\.00/)
   assert.match(adConclusion(rows.slice(2), 30, true), /没有/)
 })
 test("deadline order and scoped summaries", () => {
@@ -110,4 +110,14 @@ test("offline advisor leaves rules intact", () => {
   assert.deepEqual(advisor.advise(rows[0].findings), { status: "未接入" })
   assert.equal(orderConclusion(rows), before)
   assert.match(before, /推仓失败.*重试/)
+})
+
+test("paused ads retain historical totals without triggering tasks",()=>{
+ const p=ad({...empty,paused:true,clicks:30})
+ assert.deepEqual(p.findings,[])
+ assert.match(adConclusion([ad({spend:500}),p],30,false),/整体超目标.*20.00%.*没有/)
+ assert.match(adConclusion([ad({spend:687})],30,false),/整体达标.*6.87%.*没有/)
+})
+test("seller actions match the primary reason",()=>{
+ for(const [f,action] of [[{spend:1501,available:0},"调竞价"],[empty,"暂停"],[{clicks:99},"改主图"],[{...empty,spend:0},"改售价"]])assert.equal(ad(f).issue.suggestedAction[0].button,action)
 })

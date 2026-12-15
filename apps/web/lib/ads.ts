@@ -10,11 +10,11 @@ export const actions = [
   "调竞价",
   "改预算",
   "暂停",
-  "开启",
+  "恢复",
   "否词",
   "改主图",
   "改标题",
-  "改价",
+  "改售价",
   "补货",
 ] as const
 export type Change = {
@@ -153,14 +153,14 @@ export function display(s: Metrics, k: keyof Metrics) {
 export function applied(c: Config, changes: Change[]) {
   const history = changes.filter((x) => x.sku === c.sku)
   const latest = (a: Change["action"]) => history.find((x) => x.action === a)?.value
-  const toggle = history.find((x) => x.action === "开启" || x.action === "暂停")
+  const toggle = history.find((x) => x.action === "恢复" || x.action === "暂停")
   return {
     ...c,
     history,
     paused: toggle ? toggle.action === "暂停" : c.paused,
     bid: Number(latest("调竞价") ?? c.bid),
     budget: Number(latest("改预算") ?? c.budget),
-    price: Number(latest("改价") ?? c.price),
+    price: Number(latest("改售价") ?? c.price),
     name: latest("改标题") || c.name,
     photo: Number(latest("改主图") ?? c.photo),
     negative: !!latest("否词"),
@@ -187,7 +187,9 @@ export function analyzeAds(rows: Daily[], health: ReturnType<typeof stockHealth>
         days,
         s,
         stock,
-        suggestion: result.issue?.suggestedAction[0].action ?? ("调竞价" as const),
+        suggestion: item.paused
+          ? ("恢复" as const)
+          : (result.issue?.suggestedAction[0].action ?? ("调竞价" as const)),
       }
     })
     .sort(byPriority)

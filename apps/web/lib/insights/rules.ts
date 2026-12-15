@@ -81,26 +81,16 @@ export function adRules(f: AdFacts) {
     severity: Insight["severity"] = "warning",
   ) {
     findings.push(
-      insight(
-        "活动",
-        f.campaign,
-        code,
-        severity,
-        excess,
-        message,
-        evidence,
-        action,
-        impact,
-        action === "调竞价" ? "降竞价" : action,
-      ),
+      insight("活动", f.campaign, code, severity, excess, message, evidence, action, impact, action),
     )
   }
+  if (paused) return { findings, issue: undefined, highCost: false, priority: 0, projected: 0, spend, sales }
   if (spend > 0 && !orders)
     add(
       "SPEND_NO_ORDER",
       "花了钱没单",
       [fact("花费", spend, 0), fact("订单", orders, 1)],
-      paused ? "改主图" : "暂停",
+      "暂停",
       "超目标花费 " + money(excess),
       "critical",
     )
@@ -109,9 +99,11 @@ export function adRules(f: AdFacts) {
       "ACOS_OVER_TARGET",
       "ACOS " + ((100 * spend) / sales).toFixed(2) + "% 超目标",
       [fact("ACOS (%)", (100 * spend) / sales, target), fact("花费", spend, (sales * target) / 100)],
-      paused ? "改价" : f.available <= 0 ? "补货" : "调竞价",
+      "调竞价",
       "超目标花费 " + money(excess),
     )
+  if (findings[0]?.reasonCode === "ACOS_OVER_TARGET")
+    findings[0].suggestedAction.push({ action: "暂停", button: "暂停" })
   if (impressions >= 10000 && clicks * 100 < impressions)
     add(
       "HIGH_IMP_LOW_CTR",
@@ -125,7 +117,7 @@ export function adRules(f: AdFacts) {
       "CLICK_NO_CONVERT",
       "有点击未成交",
       [fact("点击", clicks, 20), fact("订单", orders, 1)],
-      "改价",
+      "改售价",
       "销售影响未接入",
     )
   if (spend < budget)
@@ -139,22 +131,35 @@ export function adRules(f: AdFacts) {
     )
   const issue = findings.find((x) => x.severity !== "info")
   const highCost = issue?.reasonCode === "SPEND_NO_ORDER" || issue?.reasonCode === "ACOS_OVER_TARGET"
-  return { findings, issue, highCost, priority: excess, projected: highCost && !paused ? excess : 0 }
+  return { findings, issue, highCost, priority: excess, projected: highCost ? excess : 0, spend, sales }
 }
 export function adConclusion(items: ReturnType<typeof adRules>[], length: number, filtered: boolean) {
   const issues = items.filter((x) => (filtered ? x.highCost : x.issue))
-  if (!issues.length) return "当前范围没有需要处理的广告"
+  const spend = items.reduce((n, x) => n + x.spend, 0),
+    sales = items.reduce((n, x) => n + x.sales, 0)
+  const delta = spend * 100 - sales * target
+  const overall = sales
+    ? (delta > 0 ? "整体超目标" : "整体达标") +
+      "，ACOS " +
+      ((100 * spend) / sales).toFixed(2) +
+      "% " +
+      (delta > 0 ? "高于" : delta === 0 ? "等于" : "低于") +
+      "目标 " +
+      target +
+      "%"
+    : "暂无广告销售额，ACOS 无法计算"
+  if (!issues.length) return overall + "，没有在投活动需要处理。"
   const extra = (issues.reduce((n, x) => n + x.projected, 0) * 30) / length
+  const count = issues.filter((x) => x.highCost).length
   return (
-    "所选 " +
-    length +
-    " 天内有 " +
+    overall +
+    "。" +
     issues.length +
-    " 条广告需要检查。按在投异常广告的日均表现，预计每 30 天超目标花费 " +
+    " 条在投活动" +
+    (count === issues.length ? "超目标或花费无单" : "需要检查") +
+    "，预计每 30 天超目标花费 " +
     money(extra) +
-    "（目标 ACOS " +
-    target +
-    "%）。"
+    "。"
   )
 }
 export function stockRule(sku: string, warehouse: string, available: number, safety: number) {
