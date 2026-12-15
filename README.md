@@ -35,7 +35,7 @@ make migrate
 
 全局捕获同源 /api/ 和 /healthz 的 fetch 错误、脚本错误及未处理的 Promise 拒绝。客户端通过 POST /api/v1/client-errors 上报分类、路径、状态和 trace_id，无 HTTP 响应时状态用 0 表示。断网时仍显示本地记录，上报失败不重试。服务端错误响应含 code、message、trace_id、detail，响应头 X-Trace-Id 与日志一致。
 
-[查看 M0 首页实测截图](docs/screenshots/m0-home.png)
+BI 页面实测截图 · [经营总览](docs/screenshots/bi-home.png) · [即时分析](docs/screenshots/bi-realtime.png) · [历史分析](docs/screenshots/bi-history.png)
 
 ## M1 · 单 owner API
 
@@ -91,7 +91,7 @@ make migrate
 
 ## M2.5 · 库存双源（独立于 M2 成本和定价）
 
-先执行 make migrate 升至 0003。使用前述 owner 配置登录 [库存页](http://localhost:8080/inventory)。[页面实测](docs/screenshots/m2.5-inventory.png)展示未接入状态。此分支不启用真实 MCP，也不向业务库灌入演示数据。自有仓仅展示 warehouse 中的 own 档案。
+先执行 make migrate 升至 0003。使用前述 owner 配置登录 [库存页](http://localhost:8080/inventory)。此分支不启用真实 MCP，也不向业务库灌入演示数据。自有仓仅展示 warehouse 中的 own 档案。
 
 - MCP-A 通过 app/ml_client/inventory.py 读取平台库存，并且仅允许带版本号和幂等键的绝对数量写入。MCP-B 只提供 read。协议、DTO、Fake 和拟定的传输字段位于 integrations/inventory，尚未由真实服务商验证。
 - API 的 sources 依赖和 Arq 的 inventory 上下文接收同一类型 Sources。两者默认未接入。未接入时页面禁用同步、手动接口返回 503、定时任务跳过。运行 `docker compose exec api arq app.workers.inventory.WorkerSettings` 可启动独立调度进程，默认 Compose 不额外常驻 worker。平台每 10 分钟、WMS 每 5 分钟，使用完整快照。
