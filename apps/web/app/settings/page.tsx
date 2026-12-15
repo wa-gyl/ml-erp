@@ -6,7 +6,6 @@ import {
   Building2,
   FileText,
   Warehouse,
-  History,
   ShieldCheck,
   Plug,
   Save,
@@ -16,15 +15,13 @@ import {
   Upload,
   Store,
 } from "lucide-react"
-import { Key, Setting, request, session, names, pathFor } from "@/lib/integrations"
-import { Empty } from "@/components/panel"
+import { Key, Setting, request, session, UserError, pathFor } from "@/lib/integrations"
 import "./settings.css"
 
 const sections = [
   ["ml", "店铺与平台", Building2],
   ["invoice", "发票系统", FileText],
   ["warehouse", "海外仓", Warehouse],
-  ["log", "操作日志", History],
 ] as const
 const descriptions = {
   ml: "Mercado Livre · OAuth",
@@ -33,12 +30,11 @@ const descriptions = {
 }
 const mappings = ["订单头", "收件人", "明细", "面单", "发票", "作业要求"]
 const states = { authorized: "已授权", unconfigured: "未配置", error: "异常" }
-type Log = { id: number; key: Key; action: string; result: string; detail: string; actor: string; ts: string }
 function time(value: string | null) {
   return value ? new Date(value).toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" }) : "—"
 }
 function errorText(e: unknown) {
-  return e instanceof Error ? e.message : "操作失败，请重试"
+  return e instanceof UserError ? e.message : "操作失败，请重试"
 }
 function ErrorLine({ text }: { text: string }) {
   return text ? (
@@ -68,58 +64,19 @@ function Login({ done }: { done: () => void }) {
         <KeyRound />
         登录店铺管理员账号
       </h2>
-      <p>请使用本机 owner 密码查看集成配置与操作日志。</p>
+      <p>请使用本机 owner 密码查看集成配置。</p>
       <input aria-label="owner 密码" type="password" name="password" required placeholder="owner 密码" />
       <button className="primary">登录</button>
       <ErrorLine text={error} />
     </form>
   )
 }
-function Logs({ rows }: { rows: Log[] }) {
-  return (
-    <section className="panel setLog">
-      <header>
-        <h2>
-          <History />
-          操作日志
-        </h2>
-        <span>最近 50 条 · 巴西时间 (BRT)</span>
-      </header>
-      <table>
-        <thead>
-          <tr>
-            {["时间", "对象", "动作", "结果", "操作人"].map((s) => (
-              <th key={s}>{s}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td>{time(r.ts)}</td>
-              <td>{names[r.key]}</td>
-              <td>{r.action}</td>
-              <td title={r.detail}>
-                <span className={"connection " + (r.result === "成功" ? "authorized" : "error")}>
-                  {r.result}
-                </span>
-                {r.detail && " " + r.detail}
-              </td>
-              <td>{r.actor}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!rows.length && <Empty label="暂无操作记录" />}
-    </section>
-  )
-}
 function encode(file: File) {
-  if (file.size > 1024 * 1024) throw new Error("A1 证书不能超过 1 MB")
+  if (file.size > 1024 * 1024) throw new UserError("A1 证书不能超过 1 MB")
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result).split(",")[1])
-    reader.onerror = () => reject(new Error("无法读取 A1 证书"))
+    reader.onerror = () => reject(new UserError("无法读取 A1 证书"))
     reader.readAsDataURL(file)
   })
 }
@@ -142,13 +99,19 @@ function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Set
   const status = expired ? "error" : row?.status || "unconfigured"
   const reason =
     error ||
-    (expired ? (kind === "ml" ? "授权已过期，请重新授权" : "A1 证书已过期，请重新上传") : v?.error || "")
+    (expired
+      ? kind === "ml"
+        ? "授权已过期，请重新授权"
+        : "A1 证书已过期，请重新上传"
+      : status === "error"
+        ? "连接验证失败，请核对配置后重试"
+        : "")
   async function submit(action: "save" | "test" | "oauth", form?: HTMLFormElement) {
     run(action)
     warn("")
     note("")
     try {
-      if (action !== "save" && dirty) throw new Error("配置有改动，请先保存")
+      if (action !== "save" && dirty) throw new UserError("配置有改动，请先保存")
       let data: Setting
       if (form) {
         const values = new FormData(form)
@@ -174,16 +137,24 @@ function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Set
           action === "test" && failure ? { failure } : {},
         )
       change(data)
-      if (!data.values.error)
-        note(
-          action === "save"
-            ? "配置已保存，请完成授权验证"
-            : action === "test"
-              ? "测试连接成功"
-              : "OAuth 授权成功",
-        )
+      if (data.status === "error") {
+        warn("连接验证失败，请核对配置后重试")
+        return
+      }
+      note(
+        action === "save"
+          ? "配置已保存，请完成授权验证"
+          : action === "test"
+            ? "测试连接成功"
+            : "OAuth 授权成功",
+      )
     } catch (e) {
       warn(errorText(e))
+      if (action === "test" && row && !dirty && e instanceof UserError) {
+        const current = await request<Setting[]>("integrations").catch(() => [])
+        const item = current.find((r) => r.key === kind)
+        if (item) change(item)
+      }
     } finally {
       run("")
     }
@@ -380,9 +351,7 @@ function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Set
           </div>
         )}
         <footer>
-          <div>
-            最后验证　{time(row?.last_checked_at || null)}　 ·　 操作人　{row?.last_actor || "—"}
-          </div>
+          <div>最后验证　{time(row?.last_checked_at || null)}</div>
           <select aria-label="模拟结果" value={failure} onChange={(e) => choose(e.target.value)}>
             <option value="">模拟成功</option>
             <option value="timeout">模拟超时</option>
@@ -405,7 +374,6 @@ export default function Settings() {
   const slug = usePathname().split("/")[2]
   const section = sections.find((s) => s[0] === slug)?.[0] || "ml"
   const [rows, set] = useState<Setting[]>([])
-  const [logs, write] = useState<Log[]>([])
   const [state, mode] = useState("loading")
   const [error, warn] = useState("")
   const load = useCallback(async () => {
@@ -416,13 +384,12 @@ export default function Settings() {
         return
       }
       set(await request<Setting[]>("integrations"))
-      if (section === "log") write(await request<Log[]>("logs"))
       mode("ready")
     } catch (e) {
       warn(errorText(e))
       mode("error")
     }
-  }, [section])
+  }, [])
   useEffect(() => {
     load()
   }, [load])
@@ -431,14 +398,10 @@ export default function Settings() {
       <aside className="panel">
         <h2>系统设置</h2>
         {sections.map(([id, title, Icon]) => (
-          <Link
-            key={id}
-            href={id === "log" ? "/settings/log" : pathFor(id)}
-            aria-current={section === id ? "page" : undefined}
-          >
+          <Link key={id} href={pathFor(id)} aria-current={section === id ? "page" : undefined}>
             <Icon size={16} />
             {title}
-            {id !== "log" && <i className={rows.find((r) => r.key === id)?.status || "unconfigured"} />}
+            <i className={rows.find((r) => r.key === id)?.status || "unconfigured"} />
           </Link>
         ))}
       </aside>
@@ -460,8 +423,6 @@ export default function Settings() {
               重试
             </button>
           </section>
-        ) : section === "log" ? (
-          <Logs rows={logs} />
         ) : (
           <Card
             key={section}

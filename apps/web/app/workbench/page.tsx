@@ -45,9 +45,8 @@ export default function Home() {
   const { period, search } = useContext(Filters)
   const [selected, select] = useState<string[]>()
   const [done, setDone] = useState([4])
-  const [urgent, setUrgent] = useState(false)
   const matches = (row: string[]) => row.join(" ").toLowerCase().includes(search)
-  const alerts = issues.slice(0, urgent ? 2 : issues.length).filter(matches)
+  const alerts = issues.slice(0, 3).filter(matches)
   return (
     <Page title="工作台">
       <section className="metrics">
@@ -81,13 +80,12 @@ export default function Home() {
               <CircleAlert />
               异常列表 <em>{alerts.length}</em>
             </h2>
-            <button className="textLink" onClick={() => setUrgent(!urgent)}>
-              {urgent ? "显示全部" : "只看紧急"}
-              <ChevronRight size={14} />
-            </button>
+            <Link className="textLink" href="/inventory/sync">
+              全部异常 · 库存同步 <ChevronRight size={14} />
+            </Link>
           </div>
-          {issues.slice(0, alerts.length).map((issue, i) => {
-            const Icon = signs[i]
+          {alerts.map((issue, i) => {
+            const Icon = signs[issues.indexOf(issue)]
             return (
               <button key={issue[0]} className="issue" onClick={() => select(issue)}>
                 <span className={"symbol tone" + i}>
@@ -117,7 +115,7 @@ export default function Home() {
           </div>
           {!tasks.some(matches) && <p className="noMatch">暂无匹配待办</p>}
           {tasks.map(
-            ([title, tag, href], i) =>
+            ([title, tag], i) =>
               matches(tasks[i]) && (
                 <div key={title} className="task">
                   <button
@@ -131,11 +129,7 @@ export default function Home() {
                       <small>{tag}</small>
                     </div>
                   </button>
-                  {href ? (
-                    <Link href={href} aria-label={title}>
-                      <ChevronRight size={16} />
-                    </Link>
-                  ) : (
+                  {i === 3 && (
                     <button aria-label="查看链接异常" onClick={() => select(issues[5])}>
                       <ChevronRight size={16} />
                     </button>
@@ -155,9 +149,6 @@ export default function Home() {
               {selected[2]} · 今日 {selected[4]}
             </p>
             <p>{selected[3]}</p>
-            <Link href="/inventory" className="primary">
-              查看库存
-            </Link>
           </div>
         </Drawer>
       )}

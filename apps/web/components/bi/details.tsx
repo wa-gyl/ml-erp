@@ -1,6 +1,5 @@
 "use client"
 import Image from "next/image"
-import Link from "next/link"
 import { useState } from "react"
 import { CircleHelp, Settings2, Search, Download, ChevronLeft, ChevronRight } from "lucide-react"
 import { dateAt, fmt, Row, sum, splitCounts, day } from "@/lib/bi"
@@ -45,6 +44,9 @@ function aggregate(rows: Row[], level: number) {
         parent: r.parent + "-" + (j + 1),
         color: ["黑色", "白色", "灰色"][j],
         qty,
+        refunds:units(r.refunds),
+        visits:units(r.visits),
+        yesterday:{...r.yesterday,qty:units(r.yesterday.qty),refunds:units(r.yesterday.refunds),visits:units(r.yesterday.visits)},
         net,
       }
     }),
@@ -53,16 +55,18 @@ function aggregate(rows: Row[], level: number) {
 
 export function Details({
   rows,
+  summary,
   history,
   start,
   days,
 }: {
+  summary?:(rows:Row[])=>React.ReactNode
   rows: Row[]
   history: boolean
   start: string
   days: number
 }) {
-  const metrics = history ? archived : sales
+  const metrics = history ? archived : summary?[...sales,"退货数","访问数","状态"]:sales
   const [level, group] = useState(0)
   const [tab, view] = useState("")
   const [slow, threshold] = useState(7)
@@ -131,6 +135,7 @@ export function Details({
           (r.qty * r.price) / 100,
           r.net,
           (r.net * r.price) / 100,
+          r.refunds,r.visits,r.active?"在售":"下架",
         ]
     return counts[metrics.indexOf(s)]
   }
@@ -167,11 +172,11 @@ export function Details({
     if (t === "daily") group(3)
   }
   return (
-    <section className="biBox biDetails">
+    <>{summary?.(match)}<section className="biBox biDetails">
       <div className="biSection">
         <h2 title="点击商品名称查看分组明细">
           <CircleHelp size={14} />
-          {history ? "商品交易明细" : "实时交易订单"}
+          {history ? "商品交易明细" : summary?"商品明细":"实时交易订单"}
         </h2>
         <div className="biSwitch">
           {groups.slice(0, history ? 4 : 3).map((g, i) => (
@@ -210,7 +215,7 @@ export function Details({
           <Settings2 size={14} />
           自定义指标
         </button>
-        {history && (
+        {(history||summary) && (
           <button className="biBtn" onClick={exportRows}>
             <Download size={14} />
             导出明细
@@ -430,7 +435,6 @@ export function Details({
                     {dates[i]}　{n} 件
                   </p>
                 ))}
-                <Link href="/bi/history">历史分析 →</Link>
               </>
             ) : (
               <>
@@ -451,6 +455,6 @@ export function Details({
           </div>
         </Drawer>
       )}
-    </section>
+    </section></>
   )
 }

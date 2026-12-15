@@ -43,13 +43,6 @@
 .settingsView .setLogin button{display:inline-flex}
 .settingsView .setLogin .setError{margin:12px 0}
 .settingsView button:disabled{opacity:.55;cursor:wait}
-.setLog table{width:100%;font-size:13px;text-align:left}
-.setLog th,.setLog td{padding:0 14px;height:32px;border-bottom:1px solid var(--edge)}
-.setLog th{font-weight:500;background:#f6f8fb;color:var(--muted)}
-.setLog :is(th,td):first-child{text-align:right}
-.setLog td:first-child{font-family:var(--mono);white-space:nowrap}
-.setLog td:nth-child(4){font-size:12px}
-.setLog tr:hover{background:#f5f8ff}
 .setFile{position:relative;display:flex;gap:9px;align-items:center;border:1px solid #d9dde4;border-radius:5px;overflow:hidden;height:31px;white-space:nowrap}
 .setFile span{padding:6px 10px;color:var(--green);background:#f6f8fb;border-right:1px solid var(--edge)}
 .setFile input{position:absolute;inset:0;opacity:0;cursor:pointer}

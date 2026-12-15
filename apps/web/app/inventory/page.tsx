@@ -1,4 +1,5 @@
 "use client"
+import StockTable from "./stock-table"
 import { useState } from "react"
 import { usePathname } from "next/navigation"
 import { Columns3, Settings2, Info, Warehouse, RefreshCw, TriangleAlert } from "lucide-react"
@@ -64,23 +65,86 @@ export default function Inventory() {
     return (
       <Page title={title}>
         {path === "/inventory/overview" ? (
-          <div className="stockCards">
-            {warehouses.map((w) => {
-              const group = rows.filter((r) => r.warehouse === w)
-              return (
-                <section key={w} className="panel">
-                  <h2>
-                    <Warehouse />
-                    {w}
-                  </h2>
-                  <strong>{money(group.reduce((sum, r) => sum + r.value, 0) / 100)}</strong>
-                  <p>
-                    现有库存 {group.reduce((sum, r) => sum + r.onHand, 0)} 件 · 待补货{" "}
-                    {group.filter((r) => r.low).length} 项
-                  </p>
-                </section>
-              )
-            })}
+          <div className="stockDashboard">
+            <section className="panel stockTotals">
+              {[
+                ["现有库存", rows.reduce((n, r) => n + r.onHand, 0)],
+                ["可用库存", rows.reduce((n, r) => n + r.available, 0)],
+                ["安全库存", rows.reduce((n, r) => n + r.safety, 0)],
+                ["在途库存", rows.reduce((n, r) => n + r.transit, 0)],
+                ["低库存 SKU", new Set(rows.filter((r) => r.status === "待补货").map((r) => r.sku)).size],
+                ["缺货 SKU", new Set(rows.filter((r) => !r.available).map((r) => r.sku)).size],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  {label}
+                  <b>{value}</b>
+                </div>
+              ))}
+            </section>
+            <div className="stockCards">
+              {warehouses.map((w) => {
+                const group = rows.filter((r) => r.warehouse === w)
+                return (
+                  <section key={w} className="panel">
+                    <h2>
+                      <Warehouse />
+                      {w}
+                    </h2>
+                    <strong>{money(group.reduce((sum, r) => sum + r.value, 0) / 100)}</strong>
+                    <p>
+                      现有库存 {group.reduce((sum, r) => sum + r.onHand, 0)} 件 · 待补货{" "}
+                      {group.filter((r) => r.low).length} 项
+                    </p>
+                  </section>
+                )
+              })}
+            </div>
+            <section className="panel stockRisk">
+              <h2>
+                库存分析 <small>各仓 SKU · 可用库存与安全库存对比，在途不计入可售</small>
+              </h2>
+              <table className="gridtable">
+                <thead>
+                  <tr>
+                    {["SKU", "仓库", "可用库存", "安全库存", "在途", "安全库存覆盖率", "状态"].map((t) => (
+                      <th key={t}>{t}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const ratio = r.safety ? Math.round((100 * r.available) / r.safety) : null
+                    return (
+                      <tr key={r.warehouse + r.sku}>
+                        <td>{r.sku}</td>
+                        <td>{r.warehouse}</td>
+                        <td>{r.available}</td>
+                        <td>{r.safety}</td>
+                        <td>{r.transit}</td>
+                        <td>
+                          <div className="stockBar">
+                            <div>
+                              <i
+                                style={{
+                                  width: Math.min(ratio ?? 0, 100) + "%",
+                                  background: r.low ? "#e7a33b" : "#4888fc",
+                                }}
+                              />
+                            </div>
+                            {ratio === null ? "—" : ratio + "%"}
+                          </div>
+                        </td>
+                        <td>
+                          <span className={"badge " + (!r.available ? "red" : r.low ? "amber" : "")}>
+                            {r.status}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </section>
           </div>
         ) : path === "/inventory/sync" ? (
           <>
@@ -105,20 +169,18 @@ export default function Inventory() {
             </div>
             <h2 className="my-6">异常清单</h2>
             <div className="panel">
-              {readMock("workbench")
-                .issues.slice(0, 5)
-                .map(([label, desc, id, reason]) => (
-                  <details key={label} className="syncIssue">
-                    <summary>
-                      {label} · {desc}　{id}
-                    </summary>
-                    {reason}
-                  </details>
-                ))}
+              {readMock("workbench").issues.map(([label, desc, id, reason]) => (
+                <details key={label} className="syncIssue">
+                  <summary>
+                    {label} · {desc}　{id}
+                  </summary>
+                  {reason}
+                </details>
+              ))}
             </div>
           </>
         ) : (
-          <Empty label={"暂无" + title + "记录"} />
+          <StockTable key={path} count={path === "/inventory/count"} />
         )}
       </Page>
     )

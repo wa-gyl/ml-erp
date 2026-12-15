@@ -1,0 +1,16 @@
+.productReport .biHeading span,.priceBands small{margin-left:10px;font-size:12px;font-weight:400;color:var(--muted)}
+.productStats{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.productStats>div{padding:11px 12px;border:1px solid var(--line);border-radius:5px;background:white;color:#526077}
+.productStats strong{display:block;margin:4px 0;font-size:20px;color:var(--ink)}
+.productStats small{font-size:11px;color:var(--muted)}
+.priceBands{padding:12px 16px}
+.priceBands h2{margin-bottom:8px}
+.priceBands h2 svg{color:var(--blue)}
+.priceBands>div{display:grid;grid-template-columns:94px 1fr 38px 62px;align-items:center;text-align:right;height:24px}
+.priceBands>div span:first-child{text-align:left}
+.priceBands>div>div{background:#f2f5fb;border-radius:3px;overflow:hidden}
+.priceBands i{display:block;height:11px;background:#568ffe;border-radius:3px}
+.priceBands>div:nth-child(3) i{background:#286cff}
+.productReport .biDetails :is(td,th):nth-child(5){display:none}
+.productReport .biTable :is(th,td){padding-inline:5px}
+.productReport .biTable :is(td,th):first-child{padding-left:12px}

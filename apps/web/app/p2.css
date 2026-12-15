@@ -126,3 +126,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .template small{font-size:12px;display:block;color:var(--muted);margin-top:2px}
 .template svg{color:var(--green)}
 .preview .muted{margin-top:12px;font-size:12px}
+.stockRecords .gridtable :is(td,th):is(:nth-child(5),:nth-child(6),:nth-child(7)){text-align:right;font-variant-numeric:tabular-nums}
+.stockDashboard{display:grid;gap:12px}
+.stockDashboard .stockCards{gap:12px}
+.stockDashboard .stockCards section{padding:14px 18px}
+.stockDashboard .stockCards strong{font-size:20px;margin-top:8px}
+.stockDashboard .stockCards p{margin:4px 0 0;font-size:12px}
+.stockTotals{display:grid;grid-template-columns:repeat(6,1fr);padding:15px 0}
+.stockTotals>div{border-right:1px solid var(--edge);padding:0 18px;color:var(--muted);font-size:13px}
+.stockTotals b{display:block;color:var(--ink);font-size:20px;margin-top:3px}
+.stockRisk h2{padding:14px 18px}
+.stockRisk h2 small{font-weight:400;color:var(--muted);font-size:12px}
+.stockRisk .gridtable :is(td,th){height:34px}
+.stockRisk .gridtable th,.stockRecords .gridtable th{background:#f5f7fb}
+.stockRisk :is(td,th):nth-child(n+3):nth-child(-n+5){text-align:right}
+.stockBar{display:flex;align-items:center;gap:12px;font-variant-numeric:tabular-nums}
+.stockBar div{width:110px;border-radius:3px;overflow:hidden;background:#edf1f7}
+.stockBar i{display:block;height:6px}

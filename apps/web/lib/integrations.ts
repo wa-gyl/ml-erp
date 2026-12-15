@@ -5,16 +5,17 @@ export type Setting = {
   status: "authorized" | "error" | "unconfigured"
   values: {
     [key: string]: string | number | string[] | undefined
+
     mapping?: string[]
     expires_at?: string
     refreshed_at?: string
     certificate_expiry?: string
-    error?: string
   }
   last_checked_at: string | null
-  last_actor: string
 }
 export const pathFor = (key: Key) => (key === "ml" ? "/settings" : "/settings/" + key)
+
+export class UserError extends Error {}
 
 export async function request<T>(path: string, method = "GET", body?: object): Promise<T> {
   const r = await fetch("/api/v1/settings/" + path, {
@@ -24,7 +25,16 @@ export async function request<T>(path: string, method = "GET", body?: object): P
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await r.json()
-  if (!r.ok) throw new Error(data.message)
+  if (!r.ok) {
+    const valid =
+      data &&
+      typeof data.code === "string" &&
+      typeof data.message === "string" &&
+      Object.keys(data).every((k) => ["code", "message", "field"].includes(k)) &&
+      /[一-龥]/.test(data.message) &&
+      !/trace|stack|sql|select |http|exception|\n|[{}]/i.test(data.message)
+    throw new UserError(valid ? data.message : "操作未完成，请稍后重试")
+  }
   return data
 }
 

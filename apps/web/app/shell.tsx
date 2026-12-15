@@ -1,53 +1,25 @@
 "use client"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { useState, useEffect, useRef } from "react"
-import { ChevronDown, Settings, X, Grid2X2, UserRound, Globe2 } from "lucide-react"
-import { mainMenu, queues, shortcuts, trading, titles } from "@/lib/bi-nav"
-import { Order, orderList, stockViews } from "@/lib/operations"
+import { usePathname } from "next/navigation"
+import { useState, useEffect } from "react"
+import { ChevronDown, Settings, Pin, UserRound, Globe2 } from "lucide-react"
+import { mainMenu, queues, groups, systemMenu } from "@/lib/bi-nav"
+import { Order, orderList } from "@/lib/operations"
 import { useLocal } from "@/lib/local"
 import { ToolFrame } from "./tool-frame"
-import Diagnostics from "./diagnostics"
+
 import "./bi.css"
 
 export default function Shell({ children }: { children: React.ReactNode }) {
-  const path = usePathname(),
-    router = useRouter()
+  const path = usePathname()
   const orders = path.startsWith("/orders"),
-    inventory = path.startsWith("/inventory"),
     settings = path.startsWith("/settings")
   const [changes] = useLocal<Record<string, Partial<Order>>>("p2.orders", {})
   const items = orderList(changes)
-  const [tabs, setTabs] = useState<string[]>(["/"])
-  const [pinned, pin] = useLocal<string[]>("bi.pinned", [])
-  const [expanded, expand] = useState("交易分析")
-  const [open, menu] = useState("")
-  const current = useRef<HTMLDivElement>(null)
-  const group = orders
-    ? "订单管理"
-    : inventory || path === "/bi/stock"
-      ? "库存管理"
-      : trading.some(([, url]) => path === url)
-        ? "交易分析"
-        : ""
-  useEffect(() => {
-    setTabs((old) => (old.includes(path) ? old : [...old, path]))
-    if (group) expand(group)
-    menu("")
-  }, [path, group])
-  const visible = Array.from(new Set([...pinned, ...tabs, path]))
-  useEffect(() => {
-    current.current?.scrollIntoView({ inline: "nearest", block: "nearest" })
-  }, [path, tabs])
-  function close(url: string) {
-    const rest = visible.filter((t) => t !== url)
-    setTabs(rest)
-    if (path === url) router.push(rest.at(-1) || "/")
-  }
-  const label = (url: string) =>
-    titles[url] ||
-    stockViews.find(([, u]) => u === url)?.[0] ||
-    (url.startsWith("/settings") ? "设置" : "订单管理")
+  const [pinned] = useLocal<string[]>("bi.pinned", [])
+  const group = Object.keys(groups).find((name) => groups[name].some(([, to]) => to === path)) || ""
+  const [expanded, expand] = useState(group)
+  useEffect(() => expand(group), [group, path])
   const area =
     orders || path === "/workbench" ? (
       <ToolFrame key={path} orders={orders}>
@@ -59,25 +31,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       children
     )
   return (
-    <div
-      className="biShell"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") menu("")
-      }}
-    >
+    <div className="biShell">
       <header className="biTop">
-        <Link href="/" className="biLogo">
+        <div className="biLogo">
           <svg width="30" height="28" viewBox="0 0 30 28" aria-hidden>
             <path fill="#4394ff" d="M1 13l7-4v15l-7 3zm10-6 7-4v18l-7 4z" />
             <path fill="#74d6ff" d="M21 4l7-4v17l-7 4z" />
           </svg>
           ML ERP <span>BI</span>
-        </Link>
-        <button onClick={() => menu(open === "tools" ? "" : "tools")} aria-expanded={open === "tools"}>
-          <Grid2X2 size={16} />
-          运营工具
-          <ChevronDown size={13} />
-        </button>
+        </div>
         <div className="biStretch" />
         <label>
           <Globe2 size={15} />
@@ -91,44 +53,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <option>巴西雷亚尔 BRL</option>
           </select>
         </label>
-        <Diagnostics inventory={false} />
-        <button onClick={() => menu(open === "user" ? "" : "user")}>
+        <span className="biAccount">
           <UserRound size={16} />
           HLSBRASIL
-          <ChevronDown size={13} />
-        </button>
+        </span>
       </header>
-      {open && (
-        <>
-          <button className="biVeil" aria-label="关闭菜单" onClick={() => menu("")} />
-          <div className={"biDrop " + open}>
-            {open === "tools" ? (
-              shortcuts.map(([name, url]) => (
-                <Link key={url} href={url} onClick={() => menu("")}>
-                  {name}
-                </Link>
-              ))
-            ) : (
-              <>
-                <b>owner · 巴西站</b>
-                <Link href="/settings">设置</Link>
-                <Link href="/settings/log">操作日志</Link>
-              </>
-            )}
-          </div>
-        </>
-      )}
       <aside className="biRail">
         <nav>
           {mainMenu.map(([name, url, Icon]) => {
-            const sub =
-              name === "交易分析"
-                ? trading
-                : name === "订单管理"
-                  ? queues
-                  : name === "库存管理"
-                    ? [["库存分析", url], ...stockViews]
-                    : null
+            const sub = groups[name]
             const text = (
               <>
                 <Icon size={16} />
@@ -146,7 +79,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   <ChevronDown size={14} />
                 </button>
                 {expanded === name &&
-                  sub.map(([title, to], i) => (
+                  sub.map(([title, to]) => (
                     <Link
                       key={to}
                       href={to}
@@ -154,43 +87,35 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                       aria-current={path === to ? "page" : undefined}
                     >
                       {title}
-                      {sub === queues && <small>{items.filter((o) => o.queue === i).length}</small>}
+                      {pinned.includes(to) && <Pin size={12} />}
+                      {name === "订单管理" && (
+                        <small>{items.filter((o) => queues[o.queue][1] === to).length}</small>
+                      )}
                     </Link>
                   ))}
               </div>
             ) : (
               <Link key={name} href={url} aria-current={path === url ? "page" : undefined}>
                 {text}
+                {pinned.includes(url) && <Pin size={12} />}
               </Link>
             )
           })}
         </nav>
+        <div className="biSystem">
+          {systemMenu.map(([name, to, Icon]) => (
+            <Link key={to} href={to} aria-current={path === to ? "page" : undefined}>
+              <Icon size={16} />
+              {name}
+            </Link>
+          ))}
+        </div>
         <Link href="/settings" aria-current={settings ? "page" : undefined}>
           <Settings size={16} />
           设置
         </Link>
       </aside>
-      <div className="biContent">
-        <div className="biTabs">
-          {visible.map((url) => (
-            <div key={url} ref={url === path ? current : null} className={url === path ? "active" : ""}>
-              <Link href={url}>{label(url)}</Link>
-              {pinned.includes(url) ? (
-                <button title="取消固定" onClick={() => pin(pinned.filter((t) => t !== url))}>
-                  ◆
-                </button>
-              ) : (
-                visible.length > 1 && (
-                  <button aria-label={"关闭" + label(url)} onClick={() => close(url)}>
-                    <X size={12} />
-                  </button>
-                )
-              )}
-            </div>
-          ))}
-        </div>
-        {area}
-      </div>
+      <div className="biContent">{area}</div>
     </div>
   )
 }

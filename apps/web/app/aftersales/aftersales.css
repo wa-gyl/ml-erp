@@ -1,0 +1,25 @@
+.afterDesk{display:grid;grid-template-columns:315px 1fr;gap:12px;font-size:13px}
+.afterDesk h2,.caseRow div,.caseProduct,.caseActions,.caseReplies,.caseActions button,.casePreview,.caseBody label{display:flex;align-items:center;gap:10px}
+.afterDesk h2{padding:13px 16px;border-bottom:1px solid var(--edge);font-size:14px}
+.afterDesk h2 svg,.casePreview svg{color:var(--blue)}
+.afterDesk small,.caseRow time{color:var(--muted);font-weight:400;font-size:12px}
+.afterDesk h2 small,.caseRow time,.caseRow .caseFlag,.caseProduct strong{margin-left:auto}
+.caseRow{width:100%;padding:9px 16px;border-bottom:1px solid var(--edge);color:#58667c;line-height:22px}
+.caseRow b{color:var(--ink);font-size:14px}
+.caseRow[aria-current=true],.caseRow:hover{background:#eff5ff;box-shadow:inset 3px 0 var(--blue)}
+.caseFlag{font-size:12px;border-radius:4px;background:#fff3d8;color:#956107;padding:1px 7px}
+.caseFlag[data-state=处理中]{background:#e5efff;color:#215dcd}
+.caseFlag[data-state=已完成]{background:#e8f7f1;color:#097659}
+.caseFlag[data-state=超时]{background:#fff0ed;color:#d23e28}
+.caseBody{padding:14px 18px;display:grid;gap:13px}
+.caseProduct small{display:block;margin-top:3px}
+.caseProduct img{border-radius:5px}
+.caseQuestion,.casePreview{background:#f4f7fc;padding:10px 13px;border-radius:5px;line-height:22px;overflow-wrap:anywhere}
+.caseQuestion small{display:inline-block;min-width:58px;color:#426498}
+.caseQuestion p+p{border-top:1px dashed #d7dfed;margin-top:6px;padding-top:6px}
+.caseBody :is(select,input,textarea,button){padding:6px 10px;border:1px solid #d8e0eb;border-radius:4px}
+.caseBody input{flex:1}
+.caseBody button{color:#245ccd}
+.caseBody .caseActions button{background:var(--blue);color:white;margin-left:auto}
+.caseReplies{border-top:1px solid var(--edge);padding-top:12px}
+.casePreview b{white-space:nowrap;font-size:12px}
