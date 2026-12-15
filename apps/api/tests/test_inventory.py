@@ -94,7 +94,7 @@ def test_manual_and_idempotency(stock):
     assert client.post(path, json={"manual_confirmed": True}).status_code == 409
 
 
-def test_dead_letter(stock):
+def test_dead_letter(stock, capsys):
     client, db, inputs = stock
     inputs.platform.failures = ["TIMEOUT"] * 4
     target = client.get(URL).json()["rows"][0]["target_id"]
@@ -102,10 +102,11 @@ def test_dead_letter(stock):
     assert response.status_code == 502
     assert len(inputs.platform.calls) == 4 and len(set(inputs.platform.calls)) == 1
     op = db.scalar(scoped(StockOp))
-    assert op.trace_id == response.json()["trace_id"]
+    assert op.trace_id in capsys.readouterr().out
+    assert op.trace_id not in response.text and "x-trace-id" not in response.headers
     assert db.scalar(scoped(ExternalOp).filter_by(idempotency_key=op.key)).attempts == 4
     dashboard = client.get(URL).json()
-    assert dashboard["dead"][0]["trace_id"] == op.trace_id
+    assert "dead" not in dashboard
     assert "连续失败3次" in dashboard["rows"][0]["issues"]
 
 
@@ -165,7 +166,8 @@ def test_duplicate_snapshot_fails_closed(stock):
     assert result.status_code == 503
     view = client.get(URL).json()
     assert view["stale"]
-    assert view["sources"]["wms"]["error"] == "DUPLICATE_STOCK"
+    assert view["sources"]["wms"]["failed"]
+    assert "DUPLICATE_STOCK" not in result.text + str(view)
     assert not any(row["target_id"] for row in view["rows"])
     assert not inputs.platform.calls
 

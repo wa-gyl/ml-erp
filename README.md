@@ -27,19 +27,17 @@ make migrate
 
 示例数据库和 MinIO 密码仅供本地使用。ML 凭证保持空白。不要提交 .env。Next.js 14 和固定摘要的 Bitnami Legacy MinIO 归档镜像存在维护风险，上线前须复核版本与安全更新。M1 不提供公网入口或生产 TLS。
 
-## 错误诊断
+## 业务错误与管理端
 
-本地示例使用 APP_ENV=development。已有 .env 请补上该变量并重新运行 make up。未设置时默认 production，不注册 GET /api/v1/_diag/errors。开发环境只在 API 单进程内保留最近 50 条记录，重启清空。抽屉打开时合并服务端和当前页面记录，按 trace_id 去重。生产环境仅展示当前页面捕获的错误。
+业务端显示中文提示和处理建议，接口失败只返回 `{code, message, field?}`。开发与生产均不再提供业务诊断抽屉或诊断接口。
 
-浏览器访问首页后，在控制台运行 `fetch("/api/shipping/create_label", {method:"POST"})`。关闭开关时应出现 501 提示。点击提示或右上角「诊断」，点击 trace_id 复制，用 `docker compose logs --no-log-prefix api | grep -F '替换成复制的trace_id'` 核对 JSON 日志。复制需要 localhost 或 HTTPS。
+独立访问 [管理员系统](http://localhost:8080/admin)。模拟预览只包含示例数据。真实操作审计默认关闭，启用方式和日志位置见 [分层决策](docs/DECISIONS.md)。
 
-全局捕获同源 /api/ 和 /healthz 的 fetch 错误、脚本错误及未处理的 Promise 拒绝。客户端通过 POST /api/v1/client-errors 上报分类、路径、状态和 trace_id，无 HTTP 响应时状态用 0 表示。断网时仍显示本地记录，上报失败不重试。服务端错误响应含 code、message、trace_id、detail，响应头 X-Trace-Id 与日志一致。
-
-BI 页面实测截图 · [经营总览](docs/screenshots/bi-home.png) · [即时分析](docs/screenshots/bi-realtime.png) · [历史分析](docs/screenshots/bi-history.png)
+BI 页面实测截图 · [工作台](docs/screenshots/bi-workbench.png) · [经营总览](docs/screenshots/bi-home.png) · [即时分析](docs/screenshots/bi-realtime.png) · [历史分析](docs/screenshots/bi-history.png)
 
 ## M1 · 单 owner API
 
-本轮保留首页与诊断抽屉，只增加后端接口。身份来源与表约束见 [ADR 0002](docs/adr/0002-single-tenant-first.md)。
+身份来源与表约束见 [ADR 0002](docs/adr/0002-single-tenant-first.md)。
 
 首次启动并迁移后，在交互终端运行 `docker compose exec api python -m app.auth`，输入 12 至 256 字符的 owner 密码。把生成的三行替换到本地 .env 对应变量，运行 `docker compose up -d --wait api`。不提供默认密码。请单独备份 ML_TOKEN_KEY，已有凭证时不可直接换密钥。未配置 ML 参数不影响 SKU 接口。
 
@@ -99,7 +97,7 @@ BI 页面实测截图 · [经营总览](docs/screenshots/bi-home.png) · [即时
 - listing_stock 和 warehouse_stock 按 stock_sync_log 保存快照。stock_target 引用双方快照。唯一合并逻辑在 services/inventory.py。近 7 日销量乘覆盖天数除以 7 后四舍五入，与最低保留量（默认 3）取大。可售上限取 WMS 可用减安全库存和平台容量中的较小值，目标最低为 0。在途不参与计算。
 - GET /api/v1/inventory 查看汇总。POST /api/v1/inventory/sync/platform 和 /api/v1/inventory/sync/wms 手动拉取，不触发平台写入。最新同步失败、快照超过相应周期、链接失效或映射不完整时阻止推送。
 - POST /api/v1/inventory/targets/{id}/approve 使用 owner JWT 和 X-Owner-Approve: true。人工修改时额外要求 JSON 布尔字段 manual_confirmed 为 true。stock_op、approval 与 external_ops 同事务提交后，当前请求才调用 MCP-A。键为 tenant_id:sku_id:三方仓ID:目标量:圣保罗日期，重复请求返回原操作状态。
-- 普通失败首次尝试后最多再试三次，死信 trace_id 可在诊断抽屉查询。版本冲突与失效链接立即停止，不盲重试。回执或后续快照不符显示推送未生效。本阶段不自动恢复进程中断时遗留的 pending 操作，需要人工核对。
+- 普通失败首次尝试后最多再试三次，死信追踪号仅在服务端留存。版本冲突与失效链接立即停止，不盲重试。回执或后续快照不符显示推送未生效。本阶段不自动恢复进程中断时遗留的 pending 操作，需要人工核对。
 - 执行 `docker compose exec -T api python -m pytest -q tests/test_inventory.py tests/test_inventory_mcp.py` 单独验证库存逻辑和 MCP 契约。
 
 ## UI v3 · 设置与模拟授权
@@ -108,4 +106,4 @@ BI 页面实测截图 · [经营总览](docs/screenshots/bi-home.png) · [即时
 
 - 店铺与平台保存后点击 OAuth 授权，模拟有效期为 6 小时。NF-e 和海外仓需保存后测试连接成功。重新保存会撤销旧验证状态。密钥留空时沿用加密原值。
 - NF-e 使用本地测试 PFX / P12 文件（最多 1 MB），读取其中的证书到期日。证书密码仅用于解析，不入库。测试连接可选择模拟超时或凭证无效，等待 1.5 秒后在卡片内显示结果。所有授权、连接、开票、面单与推仓均不访问外部服务。
-- 订单页的开票依赖 NF-e，取面单依赖 Mercado Livre，推仓和 3PL 依赖海外仓。取面单和推仓在「更多」中。业务页只查询授权布尔值。[操作日志](http://localhost:8080/settings/log) 按时间倒序展示最近 50 次操作，使用巴西圣保罗时间。
+- 订单页的开票依赖 NF-e，取面单依赖 Mercado Livre，推仓和 3PL 依赖海外仓。取面单和推仓在「更多」中。业务页只查询授权布尔值。独立管理员系统的操作日志按时间倒序展示最近 50 次操作，使用巴西圣保罗时间。

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Re
 from fastapi.security import HTTPAuthorizationCredentials
 
 from app.auth import Input, Login, approved, bearer, login, owner
-from app.models.integration import IntegrationCheckLog, IntegrationSetting
+from app.models.integration import IntegrationSetting
 from app.routers.skus import DB
 from app.scope import scoped
 from app.services.integration import Invoice, Key, Platform, Warehouse, expired, public, read, save, verify
@@ -54,11 +54,6 @@ def ready(key: Key, db: DB, actor=Depends(user)):
 @router.get("/integrations")
 def integrations(db: DB, actor=Depends(user)):
     return [public(row, read(row)) for row in db.scalars(scoped(IntegrationSetting))]
-
-
-@router.get("/logs")
-def logs(db: DB, actor=Depends(user)):
-    return db.scalars(scoped(IntegrationCheckLog).order_by(IntegrationCheckLog.id.desc()).limit(50)).all()
 
 
 @router.put("/integrations")

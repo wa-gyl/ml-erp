@@ -3,10 +3,11 @@ from fastapi import FastAPI
 from app import auth
 from app.config import settings
 from app.diagnostics import install_diagnostics
-from app.routers import health, integration, inventory, ml, reserved, skus
+from app.routers import admin, health, integration, inventory, ml, reserved, skus
 
 app = FastAPI(version=settings.APP_VERSION)
 app.include_router(health.router)
+app.include_router(admin.router)
 app.include_router(auth.router)
 app.include_router(integration.router)
 app.include_router(ml.router)

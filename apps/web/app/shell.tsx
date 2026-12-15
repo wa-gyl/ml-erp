@@ -7,10 +7,15 @@ import { mainMenu, queues, shortcuts, trading, titles } from "@/lib/bi-nav"
 import { Order, orderList, stockViews } from "@/lib/operations"
 import { useLocal } from "@/lib/local"
 import { ToolFrame } from "./tool-frame"
-import Diagnostics from "./diagnostics"
 import "./bi.css"
 
 export default function Shell({ children }: { children: React.ReactNode }) {
+  const path = usePathname()
+  if (path === "/admin" || path.startsWith("/admin/")) return <>{children}</>
+  return <BusinessShell>{children}</BusinessShell>
+}
+
+function BusinessShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(),
     router = useRouter()
   const orders = path.startsWith("/orders"),
@@ -91,7 +96,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <option>巴西雷亚尔 BRL</option>
           </select>
         </label>
-        <Diagnostics inventory={false} />
         <button onClick={() => menu(open === "user" ? "" : "user")}>
           <UserRound size={16} />
           HLSBRASIL
@@ -112,7 +116,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               <>
                 <b>owner · 巴西站</b>
                 <Link href="/settings">设置</Link>
-                <Link href="/settings/log">操作日志</Link>
               </>
             )}
           </div>

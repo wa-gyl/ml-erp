@@ -1,0 +1,27 @@
+.adminArea{min-height:100vh;background:#f5f6f8;color:#1f2329;font-size:13px;--gold:#2f6bff}
+.adminArea :is(header,a,button,nav,label,.admFilters){display:flex;align-items:center;gap:9px}
+.adminArea header{background:#1b2437;color:white;padding:0 26px;height:54px}
+.adminArea header strong{font-size:16px}
+.adminArea header span{padding:3px 9px;border-radius:4px;color:#fed28a;background:#ffffff15;font-size:12px}
+.adminArea a{margin-left:auto}
+.adminArea form,.adminArea section{background:white;border:1px solid #e5e7eb;padding:22px;border-radius:6px}
+.adminArea form{margin:12vh auto;width:390px;display:grid;gap:15px;padding:30px}
+.adminArea form>svg,.adminArea .INFO{color:#2f6bff}
+.adminArea h1{font-weight:600;font-size:18px}
+.adminArea p,.adminArea small{color:#646a73;font-size:13px;font-weight:400}
+.adminArea small{margin-left:10px}
+.adminArea [role=alert],.adminArea .ERROR{color:#c3362b}
+.adminArea .WARN{color:#9c5c06}
+.adminArea :is(input,select,button,label){padding:7px 12px;border:1px solid #dce1eb;border-radius:5px;justify-content:center}
+.adminArea label input{padding:0;border:none;width:245px}
+.adminArea :is(.admPrimary,[aria-pressed=true]){background:#2f6bff;color:white;border-color:#2f6bff}
+.admMain{padding:18px 26px}
+.adminArea nav{margin-bottom:14px}
+.adminArea nav button:last-child{margin-left:auto}
+.adminArea section{overflow:auto}
+.admFilters{margin-top:18px}
+.adminArea table{width:100%;margin:18px 0;text-align:left;white-space:nowrap}
+.adminArea :is(td,th){padding:8px;border-bottom:1px solid #e5e7eb}
+.adminArea th,.adminArea .admDetail{background:#f5f7fb}
+.adminArea td button{border:none;padding:0;color:#2f6bff}
+.adminArea [aria-expanded=true]{transform:rotate(180deg)}

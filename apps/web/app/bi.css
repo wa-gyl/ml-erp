@@ -8,7 +8,6 @@
 .biTop select{background:transparent;color:inherit;cursor:pointer}
 .biTop option{color:#18202f}
 .biTop .sync{display:none}
-.biTop .outlineBtn{background:transparent;color:inherit;border:0;padding:0 16px 0 5px}
 .biVeil{position:fixed;inset:0;z-index:21}
 .biDrop{position:fixed;top:45px;z-index:22;display:grid;gap:2px;background:white;border:1px solid var(--edge);box-shadow:0 6px 20px #12214220;padding:6px;border-radius:5px}
 .biDrop.tools{left:178px;grid-template-columns:repeat(2,134px)}
