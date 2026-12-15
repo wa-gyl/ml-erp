@@ -11,6 +11,7 @@ import {
   ScanEye,
   Compass,
   MessagesSquare,
+  Headset,
 } from "lucide-react"
 import { queueNames, queuePaths } from "./operations"
 
@@ -27,6 +28,7 @@ export const mainMenu = [
   ["竞品监控", "/bi/monitor", ScanEye],
   ["经营决策", "/bi/decision", Compass],
   ["售前消息", "/bi/messages", MessagesSquare],
+  ["售后消息", "/support", Headset],
 ] as const
 export const trading = [
   ["即时分析", "/bi/realtime"],
