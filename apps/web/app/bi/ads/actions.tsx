@@ -1,7 +1,19 @@
 import Image from "next/image"
 import { useState } from "react"
 import { Drawer } from "@/components/panel"
-import { actions, Change, Daily, Metrics, applied, money, pct, unavailable } from "@/lib/ads"
+import {
+  actions,
+  keys,
+  labels,
+  display,
+  Change,
+  Daily,
+  Metrics,
+  applied,
+  money,
+  pct,
+  unavailable,
+} from "@/lib/ads"
 import { brt, hint } from "@/lib/demo"
 import { readMock } from "@/lib/adapter"
 
@@ -14,12 +26,14 @@ function describe(action: Action, value: string) {
 }
 export default function ActionPanel({
   item: c,
+  suggestion,
   s,
   days,
   stock,
   close,
   commit,
 }: {
+  suggestion: Action
   item: ReturnType<typeof applied>
   s: Metrics
   days: Daily[]
@@ -27,7 +41,7 @@ export default function ActionPanel({
   close: () => void
   commit: (entry: Change) => void
 }) {
-  const [action, pick] = useState<Action>("调竞价")
+  const [action, pick] = useState<Action>(suggestion)
   const [input, edit] = useState<string>(),
     [confirm, ask] = useState(false),
     [notice, note] = useState("")
@@ -68,20 +82,20 @@ export default function ActionPanel({
         "，日均花费" +
         (spend < s.spend ? "减少" : "增加") +
         " R$ " +
-        money(Math.abs(s.spend - spend) / 7)
+        money(Math.abs(s.spend - spend) / days.length)
       : action === "改预算"
         ? "每日预算上限 R$ " + money(c.budget) + " → " + describe(action, encoded)
         : action === "改价"
           ? "假设销量和花费不变，ACOS " +
             pct(s.acos) +
             " → " +
-            (s.units ? pct(s.spend / (s.units * +encoded)) : unavailable)
+            (s.units && Number(encoded) > 0 ? pct(s.spend / (s.units * +encoded)) : unavailable)
           : action === "补货"
             ? "登记待入仓 " + encoded + " 件，不改变当前可售库存"
             : action === "暂停"
-              ? "暂停投放，近 7 天日均花费 R$ " + money(s.spend / 7)
+              ? "暂停投放，所选时段日均花费 R$ " + money(s.spend / days.length)
               : action === "否词"
-                ? "屏蔽该搜索词，近 7 天关联花费 R$ " + money(s.spend)
+                ? "屏蔽该搜索词，所选时段关联花费 R$ " + money(s.spend)
                 : "将更新本地配置，销售影响：" + unavailable
   const entries = actions.filter((a) => a !== (c.paused ? "暂停" : "开启"))
   function select(a: Action) {
@@ -91,7 +105,29 @@ export default function ActionPanel({
     note("")
   }
   function execute() {
-    commit({ sku: c.sku, action, value: encoded, time: Date.now() })
+    const before =
+      action === "暂停"
+        ? "在投"
+        : action === "开启"
+          ? "暂停"
+          : action === "否词"
+            ? "未屏蔽"
+            : action === "补货"
+              ? c.restock + " 件"
+              : cash
+                ? "R$ " + initial
+                : describe(action, initial)
+    const after =
+      action === "暂停"
+        ? "暂停"
+        : action === "开启"
+          ? "在投"
+          : action === "否词"
+            ? "已屏蔽 " + encoded
+            : action === "补货"
+              ? c.restock + Number(encoded) + " 件"
+              : describe(action, encoded)
+    commit({ sku: c.sku, action, value: encoded, time: Date.now(), before, after })
     select("调竞价")
     note("已模拟执行" + action + "，已生成 24 / 48 小时复盘任务")
   }
@@ -106,30 +142,34 @@ export default function ActionPanel({
               {c.sku} · {c.campaign} / {c.group}
             </small>
           </div>
-          <div className="push6">
-            R$ {money(c.price)} · ★ {c.rating}
-            <small>
-              库存 {stock.available} · 待入仓 {c.restock}
-            </small>
-          </div>
         </div>
         <div>
-          关键词　{c.keyword}　 /　搜索词　<b>{c.term}</b>
-          {c.negative && " · 已否词"}
+          花费 R$ {money(s.spend)}　·　{s.orders} 单　·　ACOS {pct(s.acos)}
         </div>
         <div className="row6">
-          {entries.map((a) => (
-            <button
-              key={a}
-              className="btn6"
-              disabled={a === "否词" && c.negative}
-              aria-pressed={a === action}
-              onClick={() => select(a)}
-            >
-              {a}
-            </button>
-          ))}
+          <b>建议操作</b>
+          <button className="btn6" aria-pressed={action === suggestion} onClick={() => select(suggestion)}>
+            {suggestion}
+          </button>
         </div>
+        <details>
+          <summary>其他操作</summary>{" "}
+          <div className="row6">
+            {entries
+              .filter((a) => a !== suggestion)
+              .map((a) => (
+                <button
+                  key={a}
+                  className="btn6"
+                  disabled={a === "否词" && c.negative}
+                  aria-pressed={a === action}
+                  onClick={() => select(a)}
+                >
+                  {a}
+                </button>
+              ))}
+          </div>
+        </details>
         {notice && (
           <div role="status" className="green6">
             {notice}
@@ -193,39 +233,65 @@ export default function ActionPanel({
             </button>
           )}
         </div>
-        <h2>近 7 天明细</h2>
-        <table className="nums6">
-          <thead>
-            <tr>
-              {["日期", "展现", "点击", "花费", "订单", "销售额", "ACOS"].map((h) => (
-                <th key={h}>{h}</th>
+        <details>
+          <summary>商品与投放数据</summary>
+          <p>
+            {c.paused ? "暂停" : "在投"}　日预算 R$ {money(c.budget)}　竞价 R$ {money(c.bid)}
+          </p>
+          <p>
+            售价 R$ {money(c.price)} · ★ {c.rating}　库存 {stock.available} · 待入仓 {c.restock}
+          </p>
+          <p>
+            关键词 {c.keyword} / 搜索词 {c.term} {c.negative && "已否词"}
+          </p>
+          <div className="adStats">
+            {keys
+              .filter((k) => !["spend", "orders", "acos"].includes(k))
+              .map((k) => (
+                <div key={k}>
+                  <small>{labels[k]}</small>
+                  {display(s, k)}
+                </div>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {days.map((r) => (
-              <tr key={r.date}>
-                <td>{r.date.slice(5)}</td>
-                <td>{r.impressions}</td>
-                <td>{r.clicks}</td>
-                <td>{money(r.spend)}</td>
-                <td>{r.orders}</td>
-                <td>{money(r.sales)}</td>
-                <td>{r.sales ? pct(r.spend / r.sales) : unavailable}</td>
+          </div>
+        </details>
+        <details>
+          <summary>所选时段逐日明细</summary>
+          <table className="nums6">
+            <thead>
+              <tr>
+                {["日期", "展现", "点击", "花费", "订单", "销售额", "ACOS"].map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <h2>历史动作</h2>
-        {c.history.length ? (
-          c.history.map((x) => (
-            <div key={x.time}>
-              {brt(x.time)}　{x.action}　{describe(x.action, x.value)}
-            </div>
-          ))
-        ) : (
-          <small>暂无本地操作</small>
-        )}
+            </thead>
+            <tbody>
+              {days.map((r) => (
+                <tr key={r.date}>
+                  <td>{r.date.slice(5)}</td>
+                  <td>{r.impressions}</td>
+                  <td>{r.clicks}</td>
+                  <td>{money(r.spend)}</td>
+                  <td>{r.orders}</td>
+                  <td>{money(r.sales)}</td>
+                  <td>{r.sales ? pct(r.spend / r.sales) : unavailable}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+        <details>
+          <summary>历史动作</summary>
+          {c.history.length ? (
+            c.history.map((x) => (
+              <div key={x.time}>
+                {brt(x.time)}　{x.action}　{describe(x.action, x.value)}
+              </div>
+            ))
+          ) : (
+            <small>暂无本地操作</small>
+          )}
+        </details>
       </div>
     </Drawer>
   )

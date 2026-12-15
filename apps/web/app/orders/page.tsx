@@ -3,7 +3,7 @@ import { Suspense, useState } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
-import { ChevronRight, Clock3, FileText, Printer, Truck, Download } from "lucide-react"
+import { ChevronRight, FileText, Printer, Truck, Download } from "lucide-react"
 import { Job, useJobs, active, remaining, risks } from "@/lib/risk"
 import { brt, hint } from "@/lib/demo"
 import { queues } from "@/lib/bi-nav"
@@ -26,7 +26,10 @@ function Orders() {
   const path = usePathname(),
     params = useSearchParams()
   const queue = queuePaths.indexOf(path.split("/")[2] || "")
-  const risk = risks.indexOf(params.get("risk") || "")
+  const mode = params.get("risk") || ""
+  const risk = risks.indexOf(mode)
+  const urgent = (j: Job) => j.minutes <= 120
+  const focus = queue < 0 && !mode && !params.has("order")
   const { jobs, counts, changes, save, base, now } = useJobs()
   const [search, query] = useState(params.get("order") || ""),
     [selection, select] = useState<string[]>([])
@@ -49,7 +52,13 @@ function Orders() {
   const rows = jobs.filter(
     (j) =>
       (queue === -1 ? active(j) : j.queue === queue) &&
-      (risk < 0 || j.flags[risk]) &&
+      (mode === "urgent"
+        ? urgent(j)
+        : mode === "blocked"
+          ? !!j.reason
+          : risk >= 0
+            ? j.flags[risk]
+            : !focus || search || template || warehouse || urgent(j) || !!j.reason) &&
       (!warehouse || j.warehouse === warehouse) &&
       (!template ||
         (template === "有卡点" ? !!j.reason : template === "未开票" ? !j.invoiced : !j.printed)) &&
@@ -57,7 +66,17 @@ function Orders() {
   )
   const checked = rows.filter((x) => selection.includes(x.id))
   const failed = results.filter((x) => x.reason)
-  const group = queue < 0 ? "履约风险" : queueNames[queue]
+  const group =
+    queue >= 0
+      ? queueNames[queue]
+      : mode === "urgent"
+        ? "即将超时 / 已超时"
+        : mode === "blocked"
+          ? "异常卡点"
+          : focus
+            ? "优先处理"
+            : "全部待履约"
+  const current = queue < 0 ? rows[0]?.queue : queue
   const patch = (j: Job, change: Partial<Order>, action: string) => ({
     ...changes[j.id],
     ...change,
@@ -141,41 +160,53 @@ function Orders() {
     <main className="desk orders6">
       <div className="title6">
         <h1>订单履约</h1>
-        <small>巴西时间 UTC−3　{brt(now)}　·　剩余 2 小时内为即将超时</small>
-        <Link href="/orders" className="link6 push6">
-          全部待履约 · {jobs.filter(active).length}
+        <small>巴西时间 UTC−3 · 2 小时内到期视为紧急</small>
+        <Link className="link6 push6" href={focus ? "/orders?risk=all" : "/orders"}>
+          {focus ? "查看全部待履约" : "返回优先处理"}
         </Link>
       </div>
       <div className="risk6">
-        {risks.map((r, i) => (
-          <Link
-            key={r}
-            aria-current={risk === i}
-            href={risk === i ? "/orders" : "/orders?risk=" + encodeURIComponent(r)}
-          >
-            {r}
-            <strong>{counts[i]}</strong>
+        {(
+          [
+            [risks[0], "今天要发", counts[0]],
+            ["urgent", "即将超时 / 已超时", counts[1] + counts[2]],
+            ["blocked", "异常卡点", jobs.filter((j) => active(j) && j.reason).length],
+          ] as const
+        ).map(([key, title, count]) => (
+          <Link key={key} aria-current={mode === key} href={mode === key ? "/orders" : "/orders?risk=" + key}>
+            {title}
+            <strong>{count}</strong>
           </Link>
         ))}
       </div>
-      <div className="box6 flow6">
-        {stages.map((q, i) => (
-          <Link key={q} href={queues[q][1]} aria-current={queue === q}>
-            <span>{i + 1}</span>
-            <div>
-              {queueNames[q]} · {jobs.filter((j) => j.queue === q).length}
-              <small>下一步 · {next[q]}</small>
-            </div>
-            {i < 6 && <ChevronRight size={13} />}
-          </Link>
-        ))}
-      </div>
+      <details className="box6">
+        <summary>
+          {current === undefined
+            ? "履约流程"
+            : (queue < 0 ? "首单 · " : "") +
+              queueNames[current] +
+              " → " +
+              (rows[0] ? nextAction(rows[0]) : next[current])}
+          　·　展开七步流程
+        </summary>
+        <div className="flow6">
+          {" "}
+          {stages.map((q, i) => (
+            <Link key={q} href={queues[q][1]} aria-current={queue === q}>
+              <span>{i + 1}</span>
+              <div>
+                {queueNames[q]} · {jobs.filter((j) => j.queue === q).length}
+                <small>下一步 · {next[q]}</small>
+              </div>
+              {i < 6 && <ChevronRight size={13} />}
+            </Link>
+          ))}
+        </div>
+      </details>
       <section className="box6">
         <div className="row6 cap6">
-          <h2>
-            {risk >= 0 ? risks[risk] : group} · {rows.length}
-          </h2>
-          <small>下一步 · {queue < 0 ? "先处理超时和卡点" : next[queue]}</small>
+          <h2>{risk >= 0 ? risks[risk] : group}</h2>
+
           <input
             type="search"
             className="push6"
@@ -197,30 +228,32 @@ function Orders() {
             ))}
           </select>
         </div>
-        <div className="row6 bulk6">
-          <span>已选 {checked.length} 单</span>
-          {batch.map((a, i) => {
-            const Icon = [FileText, Printer, Truck][i]
-            return (
-              <button
-                className="btn6"
-                key={a}
-                disabled={busy || !checked.length}
-                onClick={() => perform(a, checked)}
-              >
-                <Icon size={14} />
-                批量{a}
-              </button>
-            )
-          })}
-          <small className="push6">按截止时间升序 · 逐单校验库存、配对、地址及授权</small>
-        </div>
+        {(checked.length > 0 || busy) && (
+          <div className="row6 bulk6">
+            <span>已选 {checked.length} 单</span>
+            {batch.map((a, i) => {
+              const Icon = [FileText, Printer, Truck][i]
+              return (
+                <button
+                  className="btn6"
+                  key={a}
+                  disabled={busy || !checked.length}
+                  onClick={() => perform(a, checked)}
+                >
+                  <Icon size={14} />
+                  批量{a}
+                </button>
+              )
+            })}
+            <small className="push6">按截止时间升序 · 逐单校验库存、配对、地址及授权</small>
+          </div>
+        )}
         {!!results.length && (
           <div className="result6" role="status">
             <div className="row6">
               <b>{last}结果</b>
-              <b className="green6">成功 {results.length - failed.length}</b>
-              <b className="red6">失败 {failed.length}</b>
+              {!failed.length && <small>已完成</small>}
+              {failed.length > 0 && <b className="red6">失败 {failed.length}</b>}
               {failed.length > 0 && (
                 <button
                   className="link6"
@@ -240,12 +273,11 @@ function Orders() {
                 收起
               </button>
             </div>
-            {results.map((r) => {
+            {failed.map((r) => {
               const j = jobs.find((x) => x.id === r.id)!
               return (
                 <div key={r.id} className="row6">
-                  <span className={r.reason ? "red6" : "green6"}>{r.reason ? "失败" : "成功"}</span>
-                  {r.id} · {j.sku}　{r.reason || queueNames[j.queue]}
+                  {r.id}　{r.reason}
                   {r.key ? (
                     <Link className="link6" href={pathFor(r.key)}>
                       前往设置 →
@@ -256,7 +288,7 @@ function Orders() {
                         <button className="link6" onClick={() => perform(last, [j], true)}>
                           重新校验
                         </button>
-                        {j.reason && remedy(j)}
+                        {j.reason && !j.failure && remedy(j)}
                       </>
                     )
                   )}
@@ -277,15 +309,7 @@ function Orders() {
                     onChange={(e) => select(e.target.checked ? rows.map((j) => j.id) : [])}
                   />
                 </th>
-                {[
-                  "剩余 / 截止时间",
-                  "卡点与下一步",
-                  "订单号 / SKU",
-                  "分仓 / 库存",
-                  "发票 / 面单",
-                  "物流 / 收件地",
-                  "操作",
-                ].map((t) => (
+                {["订单号", "商品 · SKU", "剩余时间", "卡点", "下一步"].map((t) => (
                   <th key={t}>{t}</th>
                 ))}
               </tr>
@@ -306,48 +330,24 @@ function Orders() {
                     />
                   </td>
                   <td>
-                    <b className={"row6 " + (j.minutes <= 0 && active(j) ? "red6" : "")}>
-                      <Clock3 size={13} />
-                      {active(j) ? remaining(j) : queueNames[j.queue]}
-                    </b>
-                    <small>{brt(j.deadlineAt)}</small>
-                  </td>
-                  <td>
-                    {j.reason && active(j) ? (
-                      <span className="red6">{j.reason}</span>
-                    ) : (
-                      <span className="green6">{active(j) ? "可继续处理" : queueNames[j.queue]}</span>
-                    )}
-                    <small>
-                      {queueNames[j.queue]} · {j.task || nextAction(j)}
-                    </small>
-                  </td>
-                  <td>
                     <button className="link6" onClick={() => show(j.id)}>
                       {j.id}
                     </button>
+                  </td>
+                  <td>
+                    {product(j.sku).name}
                     <small>
                       {j.sku} × {j.qty}
                     </small>
                   </td>
-                  <td>
-                    {j.queue === 0 ? "未分仓" : j.warehouse}
-                    <small className={j.short ? "red6" : ""}>
-                      {j.queue === 0 ? "候选仓 · " : ""}可用 {j.available} / 需 {j.qty} ·{" "}
-                      {j.short ? "不足" : "充足"}
-                    </small>
+                  <td className={active(j) && urgent(j) ? (j.minutes <= 0 ? "red6" : "orange6") : "dim6"}>
+                    {active(j) ? remaining(j) : queueNames[j.queue]}
+                  </td>
+                  <td className={active(j) && j.reason ? "red6" : "dim6"}>
+                    {active(j) && j.reason ? (j.failure === "推仓失败" ? "推仓失败" : j.reason) : "—"}
                   </td>
                   <td>
-                    <span className={"pill6 " + (j.invoiced ? "green6" : j.buffering ? "orange6" : "")}>
-                      {status(j)}
-                    </span>
-                    <small>{label(j)}</small>
-                  </td>
-                  <td>
-                    {j.logistics}
-                    <small>{j.city}</small>
-                  </td>
-                  <td>
+                    {" "}
                     {active(j) && remedy(j)}
                     {j.queue === 6 && (
                       <button
@@ -357,9 +357,11 @@ function Orders() {
                         恢复
                       </button>
                     )}{" "}
-                    <button className="link6" onClick={() => show(j.id)}>
-                      详情
-                    </button>
+                    {j.queue === 5 && (
+                      <button className="link6" onClick={() => show(j.id)}>
+                        详情
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -493,7 +495,7 @@ function OrderDrawer({
         <div className="notice6">
           <b>{active(j) ? remaining(j) : queueNames[j.queue]}</b>　截止 {brt(j.deadlineAt)} BRT
           <br />
-          延迟原因 · {j.reason || "接口未接入"}
+          {active(j) && j.reason ? "卡点 · " + j.reason : ""}
           {j.buffering && <p>平台允许发货时间 {brt(j.allowed)}，今日只能等待。</p>}
         </div>
         <h2>物流节点 · {j.logistics}</h2>

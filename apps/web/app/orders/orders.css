@@ -1,11 +1,11 @@
-.risk6,.orders6>.flow6{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:10px}
-.risk6{position:sticky;top:48px;z-index:4;background:var(--paper);padding:6px 0}
+.orders6 details .flow6{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:10px}
+.risk6{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;position:sticky;top:48px;z-index:4;background:var(--paper);padding:6px 0}
 .risk6 a{display:flex;align-items:center;justify-content:space-between;background:white;border:1px solid var(--edge);padding:13px 12px;border-radius:6px;color:#51617b}
 .risk6 strong{font-size:22px;color:#304362}
-.risk6 a:nth-child(3) strong{color:#cf392f}
-.risk6 a:nth-child(2) strong{color:#bc670c}
+.risk6 a:nth-child(3) strong{color:#ae600e}
+.risk6 a:nth-child(2) strong{color:#bf4034}
 .risk6 a:is(:hover,[aria-current=true]){border-color:var(--blue);background:#eef5ff}
-.orders6>.flow6{padding:9px;gap:2px}
+.orders6 details .flow6{padding:9px;gap:2px}
 .flow6 a{display:flex;align-items:center;gap:7px;padding:7px;border-radius:4px}
 .flow6 a:hover,.flow6 a[aria-current=true]{color:#2864d6;background:#edf4ff}
 .flow6 a span{border-radius:50%;width:21px;text-align:center;font:600 12px/21px Arial;background:#edf1f6}
@@ -19,3 +19,4 @@
 .jobTable small{font-size:11px;margin-top:3px}
 .result6{background:#f7f9fe;border-top:1px solid var(--edge);padding:10px 16px;max-height:222px;overflow:auto}
 .result6>div{padding:4px 0}
+.orders6 .jobTable td:nth-child(5){white-space:normal;max-width:225px}.orders6 .jobTable td.orange6{background:none;color:#ae600e}

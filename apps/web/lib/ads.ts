@@ -1,6 +1,6 @@
 import seed from "@/mocks/ads.json"
 import { product, readMock } from "./adapter"
-import { dateAt, fmt, sum } from "./bi"
+import { dateAt, day, fmt, sum } from "./bi"
 
 export const unavailable = "接口未接入"
 export const target = 15
@@ -15,7 +15,14 @@ export const actions = [
   "改价",
   "补货",
 ] as const
-export type Change = { sku: string; action: (typeof actions)[number]; value: string; time: number }
+export type Change = {
+  sku: string
+  action: (typeof actions)[number]
+  value: string
+  time: number
+  before?: string
+  after?: string
+}
 export const dimensions = ["活动", "广告组", "SKU", "搜索词"]
 export const configs = seed.map((row) => {
   const [sku, campaign, group, keyword, term] = row.slice(0, 5).map(String)
@@ -45,17 +52,19 @@ export const configs = seed.map((row) => {
 })
 export type Config = (typeof configs)[number]
 // Explicit synthetic counts and cent amounts. One SKU, group and search term per campaign.
-// The two weeks use different absolute daily offsets. Ratios are never seeded.
-export function reports() {
-  return Array.from({ length: 14 }, (_, day) =>
-    configs.map((c, i) => {
-      const d = (day * 5 + i * 3) % 13,
-        old = day < 7
+export function reports(length = 30, end = dateAt()) {
+  const last = Date.parse(end) / day
+  return Array.from({ length }, (_, index) => {
+    const serial = last - length + index + 1
+    const date = new Date(serial * day).toISOString().slice(0, 10)
+    return configs.map((c, i) => {
+      const d = (((serial * 5 + i * 3) % 13) + 13) % 13,
+        old = Math.floor(serial / 7) % 2 === 0
       const orders = c.orders === 0 ? 0 : Math.max(0, c.orders + (d % 5) - 2 + (old ? 1 : 0))
       const units = orders + (orders > 0 && d % 3 === 0 ? 1 : 0),
         organic = c.organic + (d % 4)
       return {
-        date: dateAt(day - 13),
+        date,
         sku: c.sku,
         impressions: c.impressions + 47 * d - (old ? 230 : 0),
         clicks: c.clicks + 2 * d - (old ? 5 : 0),
@@ -69,8 +78,8 @@ export function reports() {
         visits: c.visits + d * 4,
         listingOrders: orders + organic,
       }
-    }),
-  ).flat()
+    })
+  }).flat()
 }
 export type Daily = ReturnType<typeof reports>[number]
 export const ratio = (n: number, d: number) => (d ? n / d : null)
