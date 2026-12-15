@@ -117,7 +117,7 @@ def sync(db: Session, sources: Sources, source: str):
         log.failures = (previous.failures if previous else 0) + 1
         op.status = "failed"
         db.commit()
-        reason = "库存源未接入" if not client else f"库存同步失败 · {error}"
+        reason = "库存源未接入" if not client else "库存同步失败，请稍后重新同步"
         raise HTTPException(503, reason) from None
 
     model = Listing if source == "platform" else Balance
@@ -162,7 +162,7 @@ def dashboard(db, sources):
             "minutes": MINUTES[s],
             "time": log.created_at if log else None,
             "failures": log.failures if log else 0,
-            "error": log.error if log else None,
+            "failed": bool(log and log.error),
         }
         for s, log in logs.items()
     }
@@ -246,13 +246,11 @@ def dashboard(db, sources):
                 issues=issues,
             )
         )
-    dead = db.scalars(scoped(StockOp).filter_by(status="dead").order_by(StockOp.id.desc()).limit(50))
     return {
         "sources": info,
         "rows": rows,
         "stale": stale,
         "own": [w.code for w in db.scalars(scoped(Warehouse).filter_by(kind="own"))],
-        "dead": [{"time": op.created_at, "trace_id": op.trace_id} for op in dead],
     }
 
 
@@ -311,6 +309,12 @@ def approve(db, sources, target_id, manual_confirmed, user):
     key = f"{mapping.tenant_id}:{mapping.sku_id}:{mapping.warehouse_id}:{target.target}:{day}"
     previous = db.scalar(scoped(StockOp).filter_by(key=key))
     if previous:
+        if previous.status == "dead":
+            raise HTTPException(502, "库存更新失败，请联系管理员核对库存")
+        if previous.status == "unverified":
+            raise HTTPException(502, "推送未生效，请重新同步")
+        if previous.status in ("invalid", "changed"):
+            raise HTTPException(409, "链接或平台库存已变化，请重新同步并确认")
         return {"status": previous.status, "key": key}
     out = ExternalOp(
         **scope(),
@@ -352,7 +356,9 @@ def approve(db, sources, target_id, manual_confirmed, user):
             op.status = out.status = "dead"
             op.trace_id = uuid4().hex
             db.commit()
-            raise HTTPException(502, "库存推送失败，已进入死信", headers={"X-Trace-Id": op.trace_id})
+            failure = HTTPException(502, "库存更新失败，请联系管理员核对库存")
+            failure.trace_id = op.trace_id
+            raise failure from None
         out.last_error = None
         op.status = out.status = "done" if observed == target.target else "unverified"
         db.commit()

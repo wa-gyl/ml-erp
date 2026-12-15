@@ -87,12 +87,12 @@ def expired(data):
 
 
 def public(row, data):
-    values = {k: v for k, v in data.items() if k not in (*SECRETS, "certificate", "password")}
+    values = {k: v for k, v in data.items() if k not in (*SECRETS, "certificate", "password", "error")}
     for name in SECRETS:
         if name in data:
             values[name] = data[name][-4:]
     return dict(key=row.key, values=values, status="error" if expired(data) else row.status,
-                last_checked_at=row.last_checked_at, last_actor=row.last_actor)
+                last_checked_at=row.last_checked_at)
 
 
 def persist(db, row, data, action, actor, reason=""):
@@ -153,5 +153,7 @@ def verify(db, key, actor, oauth=False, failure=None):
         reason = "请先完成 OAuth 授权"
     row.last_checked_at = now
     row.status = "error" if reason else "authorized"
-    data["error"] = reason
-    return persist(db, row, data, action, actor, reason)
+    result = persist(db, row, data, action, actor, reason)
+    if reason:
+        raise HTTPException(409, reason)
+    return result

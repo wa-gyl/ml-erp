@@ -1,16 +1,16 @@
 import json
 
-from fastapi import FastAPI
+import pytest
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.diagnostics import install_diagnostics
 
-PATH = "/api/v1/_diag/errors"
 
-
-def test_trace_and_history(monkeypatch, capsys):
-    monkeypatch.setattr(settings, "APP_ENV", "development")
+@pytest.mark.parametrize("env", ["production", "development"])
+def test_private_diagnostics(monkeypatch, capsys, env):
+    monkeypatch.setattr(settings, "APP_ENV", env)
     app = FastAPI()
     install_diagnostics(app)
 
@@ -18,29 +18,25 @@ def test_trace_and_history(monkeypatch, capsys):
     def broken():
         raise ValueError("sensitive")
 
-    with TestClient(app) as client:
-        response = client.get("/broken?token=sensitive")
-        assert response.status_code == 500
-        body = response.json()
-        assert set(body) == {"code", "message", "trace_id", "detail"}
-        log = capsys.readouterr().out
-        assert "sensitive" not in log + response.text
-        assert json.loads(log)["trace_id"] == body["trace_id"] == response.headers["X-Trace-Id"]
-        assert client.get(PATH).json()[0] == json.loads(log)
-        for i in range(50):
-            assert client.get(f"/missing/{i}").status_code == 404
-        records = client.get(PATH).json()
-        assert len(records) == 50
-        assert records[0]["endpoint"] == "/missing/49"
-        assert records[-1]["endpoint"] == "/missing/0"
+    @app.get("/bad")
+    def bad():
+        raise HTTPException(400, "SELECT sensitive", headers={"X-Trace-Id": "sensitive"})
 
+    @app.get("/validate")
+    def validate(count: int):
+        return count
 
-def test_production_hides_history(monkeypatch):
-    monkeypatch.setattr(settings, "APP_ENV", "production")
-    app = FastAPI()
-    install_diagnostics(app)
     with TestClient(app) as client:
-        assert client.get(PATH).status_code == 404
-        response = client.post("/api/v1/client-errors", json={})
-        assert response.status_code == 422
-        assert response.json()["code"] == "HTTP_422"
+        for path, status in [("/broken?token=sensitive", 500), ("/bad", 400),
+                             ("/validate?count=sensitive", 422), ("/api/v1/_diag/errors", 404)]:
+            response = client.get(path)
+            assert response.status_code == status
+            assert set(response.json()) == {"code", "message"}
+            assert "请" in response.json()["message"]
+            assert not {"x-trace-id", "x-diagnostics"}.intersection(response.headers)
+            log = capsys.readouterr().out
+            assert "sensitive" not in log + response.text
+            assert json.loads(log)["trace_id"]
+            if status == 500:
+                assert "broken" in json.loads(log)["stack"][-1]
+        assert client.post("/api/v1/client-errors", json={}).status_code == 404

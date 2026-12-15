@@ -27,7 +27,7 @@ export default function Approvals() {
     const { sku, old, price } = a
     const records = decide({ sku, old, price, decision, time: new Date().toISOString(), actor: "owner" })
     update(records)
-    setNote(sku + " 已" + decision + "，已写入模拟审计日志")
+    setNote(sku + " 已" + decision)
   }
   return (
     <Page title="审批中心">
@@ -38,7 +38,7 @@ export default function Approvals() {
         </button>
         <button aria-pressed={history} onClick={() => show(true)}>
           <History size={17} />
-          审批记录
+          审批结果
         </button>
         <small role="status">{note || "模拟审批 · 不会修改平台价格"}</small>
       </section>
@@ -53,7 +53,7 @@ export default function Approvals() {
               <span className="badge amber">调价申请</span>
               <span className="muted ml-auto">
                 {record
-                  ? new Date(record.time).toLocaleString("zh-CN") + " · " + record.actor
+                  ? "已处理"
                   : "今日 " + a.time + " 提交"}
               </span>
             </div>
@@ -101,7 +101,7 @@ export default function Approvals() {
           </article>
         )
       })}
-      {!visible.length && <Empty label={history ? "暂无审批记录" : "暂无待审批申请"} />}
+      {!visible.length && <Empty label={history ? "暂无审批结果" : "暂无待审批申请"} />}
     </Page>
   )
 }
