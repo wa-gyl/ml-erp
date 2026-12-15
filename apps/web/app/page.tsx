@@ -15,7 +15,9 @@ import {
 import { active, risks, useJobs } from "@/lib/risk"
 import { brt } from "@/lib/demo"
 import { defaultRules, stockHealth } from "@/lib/stock-health"
-import { configs, highCost, reports, stats } from "@/lib/ads"
+import { RuleNote } from "@/components/rule-note"
+import { homeConclusion, byPriority } from "@/lib/insights/rules"
+import { analyzeAds, Change, reports } from "@/lib/ads"
 import { useLocal } from "@/lib/local"
 import { readMock } from "@/lib/adapter"
 import support from "@/mocks/support.json"
@@ -25,23 +27,29 @@ export default function Home() {
   const { jobs, counts, now } = useJobs()
   const [rules] = useLocal("p2.rules", defaultRules)
   const [tickets] = useLocal<Record<string, { state: string }>>("v5.tickets", {})
-  const period = reports()
-  const trouble = configs
-    .map((c) => ({ ...c, ...stats(period.filter((r) => r.sku === c.sku)) }))
-    .filter(highCost)
-
+  const [log] = useLocal<Change[]>("v6.ads", [])
+  const health = stockHealth(rules)
+  const inventory = health.flatMap((x) => x.findings.slice(0, 1)).sort(byPriority)
+  const trouble = analyzeAds(reports(), health, log).flatMap((x) => (x.highCost && x.issue ? [x.issue] : []))
+  const urgent = jobs.filter((j) => j.urgent)
   const pending = jobs.filter(active)
   const byQueue = (q: number) => pending.filter((j) => j.queue === q).length
   const priority = [
-    ["即将超时 / 已超时订单", counts[1] + counts[2], "/orders?risk=urgent", AlarmClock, "先处理发货时限"],
+    ["即将超时 / 已超时订单", urgent.length, "/orders?risk=urgent", AlarmClock, urgent[0]?.button],
     [
       "缺货 / 低库存 SKU",
-      stockHealth(rules).filter((x) => x.low).length,
+      inventory.length,
       "/inventory/overview?risk=low",
       PackageX,
-      "按 SKU 去重",
+      inventory[0]?.suggestedAction[0].button,
     ],
-    ["高花费低产出广告", trouble.length, "/bi/ads?risk=high", ChartNoAxesCombined, "近 30 天"],
+    [
+      "高花费低产出广告",
+      trouble.length,
+      "/bi/ads?risk=high",
+      ChartNoAxesCombined,
+      "近 30 天 · " + trouble[0]?.suggestedAction[0].button,
+    ],
   ] as const
   const other = [
     ["待分配", byQueue(0), "/orders/assign", Boxes, "选择仓库"],
@@ -72,9 +80,16 @@ export default function Home() {
         <span className="dim6 push6">巴西时间 UTC−3　{brt(now)}</span>
       </div>
 
-      {[...priority, ...other].every((c) => !c[1]) ? (
-        <section className="box6 cap6">今天没有需要处理的</section>
-      ) : (
+      <RuleNote
+        text={homeConclusion(
+          urgent,
+          inventory,
+          trouble,
+          other.some((c) => c[1] > 0),
+        )}
+        items={[...urgent.flatMap((j) => j.findings), ...inventory, ...trouble]}
+      />
+      {[...priority, ...other].some((c) => c[1] > 0) && (
         <>
           <div className="actionTiles">
             {priority

@@ -1,9 +1,11 @@
+import { adRules, byPriority } from "./insights/rules"
+import type { stockHealth } from "./stock-health"
 import seed from "@/mocks/ads.json"
 import { product, readMock } from "./adapter"
 import { dateAt, day, fmt, sum } from "./bi"
 
 export const unavailable = "接口未接入"
-export const target = 15
+
 export const actions = [
   "调竞价",
   "改预算",
@@ -116,7 +118,7 @@ export function stats(rows: Daily[]) {
   }
 }
 export type Metrics = ReturnType<typeof stats>
-export const highCost = (s: Metrics) => s.spend > 0 && (!s.orders || s.spend * 100 > s.sales * target)
+
 export const money = (c: number) => fmt(c / 100, true)
 export const pct = (v: number | null) => (v === null ? unavailable : fmt(v * 100, true) + "%")
 export const labels = {
@@ -164,4 +166,29 @@ export function applied(c: Config, changes: Change[]) {
     negative: !!latest("否词"),
     restock: sum(history.filter((x) => x.action === "补货").map((x) => Number(x.value))),
   }
+}
+
+export function analyzeAds(rows: Daily[], health: ReturnType<typeof stockHealth>, log: Change[]) {
+  return configs
+    .map((c) => {
+      const item = applied(c, log),
+        days = rows.filter((r) => r.sku === c.sku),
+        s = stats(days),
+        stock = health.find((x) => x.sku === c.sku)!
+      const result = adRules({
+        ...s,
+        campaign: item.campaign,
+        paused: item.paused,
+        available: stock.available,
+      })
+      return {
+        ...result,
+        item,
+        days,
+        s,
+        stock,
+        suggestion: result.issue?.suggestedAction[0].action ?? ("调竞价" as const),
+      }
+    })
+    .sort(byPriority)
 }

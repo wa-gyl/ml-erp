@@ -6,22 +6,22 @@ import { useLocal } from "@/lib/local"
 import {
   Change,
   configs,
-  applied,
   reports,
   stats,
   display,
   keys,
   labels,
   dimensions,
-  highCost,
+  analyzeAds,
   money,
   pct,
-  target,
   unavailable,
 } from "@/lib/ads"
 import { defaultRules, stockHealth } from "@/lib/stock-health"
 import { brt } from "@/lib/demo"
 import { day, dateAt } from "@/lib/bi"
+import { RuleNote } from "@/components/rule-note"
+import { adConclusion } from "@/lib/insights/rules"
 import ActionPanel from "./actions"
 import "./ads.css"
 
@@ -128,25 +128,8 @@ export default function Ads({ risk }: { risk: boolean }) {
     return { date: slice[0].date, ...stats(slice) }
   })
   const health = stockHealth(rules)
-  const objects = configs
-    .map((c) => {
-      const item = applied(c, log),
-        days = rows.filter((r) => r.sku === c.sku),
-        s = stats(days),
-        stock = health.find((x) => x.sku === c.sku)!
-      const excess = Math.max(0, s.spend - (s.sales * target) / 100)
-      const suggestion: Change["action"] = item.paused
-        ? "改价"
-        : !s.orders
-          ? "暂停"
-          : !stock.available
-            ? "补货"
-            : "调竞价"
-      return { item, days, s, stock, suggestion, excess }
-    })
-    .sort((a, b) => b.excess - a.excess)
-  const issues = objects.filter((o) => highCost(o.s))
-  const extra = (issues.reduce((n, o) => n + (o.item.paused ? 0 : o.excess), 0) * 30) / length
+  const objects = analyzeAds(rows, health, log)
+  const issues = objects.filter((o) => (risk ? o.highCost : o.issue))
   const picked = objects.find((o) => o.item.sku === selected)
   function metric(k: keyof typeof now) {
     const v = now[k],
@@ -162,7 +145,7 @@ export default function Ads({ risk }: { risk: boolean }) {
   }
   const button = (o: (typeof objects)[number]) => (
     <button className="btn6" onClick={() => select(o.item.sku)}>
-      {!highCost(o.s) ? "查看详情" : o.suggestion === "调竞价" ? "降竞价" : o.suggestion}
+      {o.issue?.suggestedAction[0].button ?? "查看详情"}
     </button>
   )
   return (
@@ -215,19 +198,7 @@ export default function Ads({ risk }: { risk: boolean }) {
         </form>
       )}
       <section className="box6">
-        <div className="verdict">
-          {preset ? "近" + length + "天" : "所选时段"}整体 ACOS{" "}
-          {now.acos === null ? unavailable : now.acos > target / 100 ? "高于" : "未超过"}目标 {target}%
-          {issues.length ? (
-            <>
-              ，优先检查 <b>{issues.length} 条广告</b>。按当前日均表现，预计每 30 天超目标花费{" "}
-              <strong>R$ {money(extra)}</strong>。
-            </>
-          ) : (
-            "，没有需要处理的广告。"
-          )}
-          <small>仅估算仍在投的异常广告，按各自超出目标的花费计算。</small>
-        </div>
+        <RuleNote text={adConclusion(objects, length, risk)} items={issues.flatMap((o) => o.findings)} />{" "}
         <div className="adStats">{main.map(metric)}</div>
         <details>
           <summary>更多指标</summary>
@@ -236,12 +207,13 @@ export default function Ads({ risk }: { risk: boolean }) {
       </section>
       <section className="box6">
         <h2 className="cap6">
-          需要你处理 <small>{risk ? "高花费低产出 · " : ""}按超目标花费排序</small>
+          需要你处理 <span className="pill6">规则</span>
+          <small>{risk ? "高花费低产出 · " : ""}按超目标花费排序</small>
         </h2>
         {issues.slice(0, 5).map((o) => (
           <div className="issueAd" key={o.item.sku}>
             <button onClick={() => select(o.item.sku)}>{o.item.campaign}</button>
-            <span className="orange6">{o.s.orders ? "ACOS " + pct(o.s.acos) + " 超目标" : "花了钱没单"}</span>
+            <span className="orange6">{o.issue?.message}</span>
             <span className="dim6">
               花费 R$ {money(o.s.spend)}
               {o.item.paused ? " · 已暂停" : ""}

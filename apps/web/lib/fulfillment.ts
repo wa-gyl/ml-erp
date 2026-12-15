@@ -1,5 +1,5 @@
 import { Order, queueNames } from "./operations"
-import { Job } from "./risk"
+import type { Job } from "./risk"
 export const stages = [0, 7, 1, 3, 2, 4, 5]
 export const next = ["选择仓库", "开票", "发货", "打单", "确认揽收", "查看详情", "恢复待分配", "推仓"]
 export const nextAction = (o: Order) => (o.queue === 3 && !o.label ? "取面单" : next[o.queue])

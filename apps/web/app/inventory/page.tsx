@@ -1,5 +1,6 @@
 "use client"
 import StockTable from "./stock-table"
+import { stockRule } from "@/lib/insights/rules"
 import { defaultRules, safetyOf } from "@/lib/stock-health"
 import { useState, useEffect } from "react"
 import { usePathname } from "next/navigation"
@@ -38,7 +39,7 @@ export default function Inventory() {
     const link = links.find((l) => l.source === r.warehouse && l.unit === r.unit)
     const mapped = link && pairState(link, links) === "已配对"
     const target = mapped ? Math.max(0, Math.min(r.available - safety, r.capacity)) : null
-    const low = !r.available || r.available < safety
+    const low = !!stockRule(r.sku, r.warehouse, r.available, safety)
     const status = !r.available ? "缺货" : low ? "待补货" : "充足"
     const type = r.warehouse.endsWith("自有仓") ? "自有仓" : "三方仓"
     return {

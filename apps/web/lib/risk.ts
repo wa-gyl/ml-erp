@@ -1,3 +1,5 @@
+import { nextAction } from "./fulfillment"
+import { orderRules, byPriority } from "./insights/rules"
 import { useState, useEffect } from "react"
 import { useLocal } from "./local"
 import { Order, orderList, pairState, Pair } from "./operations"
@@ -17,29 +19,24 @@ export function inspect(o: Order, base: number, now: number, pairs: Pair[]) {
   const allowed = base + 86400000
   const buffering = o.tag === "Buffering" && now < allowed
   const short = available < o.qty
-  const reason = buffering
-    ? brt(allowed).slice(5).replace("-", "/") + " 前不能开票，等待平台放行"
-    : o.addressMissing
-      ? "收件地址缺失，请补齐"
-      : short
-        ? "库存不足，请改仓或补货"
-        : !mapped
-          ? "仓库 SKU 未映射或冲突"
-          : o.failure === "推仓失败"
-            ? "推仓失败 · 仓库未响应"
-            : o.failure === "开票失败"
-              ? "开票失败 · 发票验证未通过"
-              : o.failure === "平台拒绝"
-                ? "平台拒绝面单，请重试"
-                : ""
+  const decision = orderRules({
+    ...o,
+    active: active(o),
+    minutes,
+    available,
+    mapped,
+    buffering,
+    allowed: brt(allowed).slice(5).replace("-", "/"),
+    next: o.queue === 0 ? "分仓" : nextAction(o),
+  })
   const flags = [
     brt(deadline).slice(0, 10) === brt(now).slice(0, 10),
-    minutes > 0 && minutes <= 120,
-    minutes <= 0,
+    minutes > 0 && decision.urgent,
+    minutes <= 0 && decision.urgent,
     buffering,
     short,
     o.failure === "开票失败",
-    o.failure === "推仓失败",
+    decision.findings.some((f) => f.reasonCode === "PUSH_FAILED"),
   ]
   return {
     ...o,
@@ -50,7 +47,7 @@ export function inspect(o: Order, base: number, now: number, pairs: Pair[]) {
     mapped,
     buffering,
     short,
-    reason,
+    ...decision,
     flags,
     allowed,
   }
@@ -71,7 +68,7 @@ export function useJobs() {
   }, [])
   const jobs = orderList(changes)
     .map((o) => inspect(o, clock.base, clock.now, pairs))
-    .sort((a, b) => a.minutes - b.minutes)
+    .sort(byPriority)
   const counts = risks.map((_, i) => jobs.filter((j) => active(j) && j.flags[i]).length)
   return { jobs, counts, changes, save, ...clock }
 }

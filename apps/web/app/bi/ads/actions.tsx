@@ -1,3 +1,4 @@
+import type { Insight } from "@/lib/insights/rules"
 import Image from "next/image"
 import { useState } from "react"
 import { Drawer } from "@/components/panel"
@@ -26,6 +27,8 @@ function describe(action: Action, value: string) {
 }
 export default function ActionPanel({
   item: c,
+  findings,
+  issue,
   suggestion,
   s,
   days,
@@ -33,6 +36,8 @@ export default function ActionPanel({
   close,
   commit,
 }: {
+  findings: Insight[]
+  issue?: Insight
   suggestion: Action
   item: ReturnType<typeof applied>
   s: Metrics
@@ -147,7 +152,15 @@ export default function ActionPanel({
           花费 R$ {money(s.spend)}　·　{s.orders} 单　·　ACOS {pct(s.acos)}
         </div>
         <div className="row6">
-          <b>建议操作</b>
+          {issue ? (
+            <>
+              <span className="pill6">规则</span>
+              <b>{issue.message}</b>
+              <small>{issue.estimatedImpact}</small>
+            </>
+          ) : (
+            <b>手动操作</b>
+          )}
           <button className="btn6" aria-pressed={action === suggestion} onClick={() => select(suggestion)}>
             {suggestion}
           </button>
@@ -235,6 +248,11 @@ export default function ActionPanel({
         </div>
         <details>
           <summary>商品与投放数据</summary>
+          {findings.slice(issue ? 1 : 0).map((f) => (
+            <p key={f.id}>
+              规则 · {f.message} · {f.estimatedImpact}
+            </p>
+          ))}
           <p>
             {c.paused ? "暂停" : "在投"}　日预算 R$ {money(c.budget)}　竞价 R$ {money(c.bid)}
           </p>

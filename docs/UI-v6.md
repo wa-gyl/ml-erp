@@ -2,6 +2,36 @@
 
 全部为本地演示，浏览器保留操作记录。没有调用真实平台。按需求中明确列名的六项隐藏导航，经营总览保留在今日行动台下方。
 
+## 规则与可选 AI 建议
+
+[规则引擎](../apps/web/lib/insights/rules.ts) 是行动台、广告页、履约页以及库存预警的共同判断入口。页面提交筛选后的事实。每个 Insight 有稳定 ID、对象类型与对象、原因码、严重级别、证据、建议动作及按钮、预估影响和优先分。证据中的金额以分存储，百分比用百分点，时间余量用分钟。优先分仅在同类对象内比较。
+
+|原因码|触发条件|
+|---|---|
+|ACOS_OVER_TARGET|广告销售额为正，ACOS 严格大于 15%|
+|SPEND_NO_ORDER|有花费且订单为零，优先于 ACOS 判断|
+|HIGH_IMP_LOW_CTR|展现至少 10,000 且 CTR 低于 1%|
+|CLICK_NO_CONVERT|至少 20 次点击且订单为零|
+|BUDGET_UNUSED|累计花费小于累计预算，仅在详情提示，未花完不意味着要加投|
+|LOW_STOCK / OUT_OF_STOCK|按仓检查，剩余 1 件或正库存低于安全线为低库存，零或负值为缺货，行动台按 SKU 去重|
+|ORDER_EXPIRING_OR_OVERDUE|在履约订单剩余不超过 120 分钟，零分钟及以下为超时|
+|BUFFERING_BLOCKED / PUSH_FAILED|未到平台允许开票时间或推仓失败|
+|ADDRESS_MISSING / STOCK_SHORT / NOT_MAPPED|缺地址、可用库存不足或仓库配对无效|
+|INVOICE_FAILED / LABEL_REJECTED|开票失败或平台拒绝面单|
+
+展现、CTR 和点击量门槛为当前演示选择的初始值。广告按所选时段超目标花费降序，同一活动命中多条规则只计一次，次要证据收在详情。行动台的广告入口仅筛选超目标和花费无单。订单按发货余量升序，结论取本次筛选中最紧急的风险单，存在卡点时先给解除卡点的动作。已发货、已搁置订单不参与风险判断。
+
+[Advisor](../apps/web/lib/insights/advisor.ts) 只能返回接入状态或建议文字，没有执行接口。当前离线，展开 AI 建议显示未接入。广告二次确认后记录在浏览器 v6.ads，订单确认结果和失败原因保存在 v6.orders 的 steps。取消确认不改变本地记录。未接入模型、外部平台或真实审批服务。
+
+### 规则回归
+
+在仓库根目录使用 Node 24 和带 Chromium 的 Python Playwright。测试从独立浏览器上下文开始，使用本地演示数据。
+
+```sh
+node --test apps/web/tests/insights.test.mjs
+BASE_URL=http://localhost:3000 python apps/web/tests/insight_flows.py
+```
+
 ## 复算广告数据
 
 每个活动对应一个广告组、SKU、关键词和搜索词。基于 apps/web/mocks/ads.json 的绝对量和订单样品单价，lib/ads.ts 按巴西日期生成稳定日报。默认近 30 天，可切换 7 天、14 天或自定义起止日期（含首尾）。上期是紧邻本期且等长的时段。每天汇总 8 个 SKU 为一行，跨周期的相同日期共享数据。金额以分相加，最后格式化。环比为本期除以上期再减 1。分母为零或缺少依据时显示“接口未接入”。

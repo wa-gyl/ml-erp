@@ -4,6 +4,8 @@ import { usePathname, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
 import { ChevronRight, FileText, Printer, Truck, Download } from "lucide-react"
+import { RuleNote } from "@/components/rule-note"
+import { orderConclusion, urgentMinutes } from "@/lib/insights/rules"
 import { Job, useJobs, active, remaining, risks } from "@/lib/risk"
 import { brt, hint } from "@/lib/demo"
 import { queues } from "@/lib/bi-nav"
@@ -28,7 +30,7 @@ function Orders() {
   const queue = queuePaths.indexOf(path.split("/")[2] || "")
   const mode = params.get("risk") || ""
   const risk = risks.indexOf(mode)
-  const urgent = (j: Job) => j.minutes <= 120
+
   const focus = queue < 0 && !mode && !params.has("order")
   const { jobs, counts, changes, save, base, now } = useJobs()
   const [search, query] = useState(params.get("order") || ""),
@@ -53,12 +55,12 @@ function Orders() {
     (j) =>
       (queue === -1 ? active(j) : j.queue === queue) &&
       (mode === "urgent"
-        ? urgent(j)
+        ? j.urgent
         : mode === "blocked"
           ? !!j.reason
           : risk >= 0
             ? j.flags[risk]
-            : !focus || search || template || warehouse || urgent(j) || !!j.reason) &&
+            : !focus || search || template || warehouse || j.urgent || !!j.reason) &&
       (!warehouse || j.warehouse === warehouse) &&
       (!template ||
         (template === "有卡点" ? !!j.reason : template === "未开票" ? !j.invoiced : !j.printed)) &&
@@ -84,6 +86,8 @@ function Orders() {
   })
   async function perform(action: string, items: Job[], retry = false) {
     if (busy || !items.length) return
+    if (!window.confirm("确认对 " + items.length + " 单" + (retry ? "重试" : "执行") + action + "？" + hint))
+      return
     run(true)
     const key =
       action === "开票"
@@ -106,52 +110,43 @@ function Orders() {
         result.push({ id: j.id, reason: "" })
       }
     }
-    if (result.some((x) => !x.reason)) save(updated)
+    for (const r of result.filter((x) => x.reason)) {
+      const j = items.find((x) => x.id === r.id)!
+      updated[j.id] = {
+        ...changes[j.id],
+        steps: [...(j.steps || []), { at: brt(Date.now()), action: action + " · " + r.reason, failed: true }],
+      }
+    }
+    save(updated)
     setLast(action)
     report(result)
     select([])
     run(false)
   }
   function remedy(j: Job) {
-    if (j.buffering)
-      return (
-        <button className="link6" onClick={() => show(j.id)}>
-          等待放行
-        </button>
-      )
-    if (j.addressMissing)
-      return (
-        <button className="link6" onClick={() => edit(j.id)}>
-          补地址
-        </button>
-      )
-    if (j.short)
-      return (
-        <button className="link6" onClick={() => choose(j.id)}>
-          改仓
-        </button>
-      )
-    if (!j.mapped)
+    const { button } = j
+    if (button === "去配对")
       return (
         <Link className="link6" href="/pricing/mapping">
-          去配对
+          {button}
         </Link>
       )
-    if (j.failure)
-      return (
-        <button className="link6" disabled={busy} onClick={() => perform(nextAction(j), [j], true)}>
-          重试
-        </button>
-      )
-    if (j.queue === 0)
-      return (
-        <button className="link6" onClick={() => choose(j.id)}>
-          分仓
-        </button>
-      )
+    function handle() {
+      switch (button) {
+        case "等待放行":
+          return show(j.id)
+        case "补地址":
+          return edit(j.id)
+        case "改仓":
+        case "分仓":
+          return choose(j.id)
+        default:
+          return perform(nextAction(j), [j], button === "重试")
+      }
+    }
     return (
-      <button className="link6" disabled={busy} onClick={() => perform(nextAction(j), [j])}>
-        {nextAction(j)}
+      <button className="link6" disabled={busy} onClick={handle}>
+        {button}
       </button>
     )
   }
@@ -160,11 +155,12 @@ function Orders() {
     <main className="desk orders6">
       <div className="title6">
         <h1>订单履约</h1>
-        <small>巴西时间 UTC−3 · 2 小时内到期视为紧急</small>
+        <small>巴西时间 UTC−3 · {urgentMinutes / 60} 小时内到期视为紧急</small>
         <Link className="link6 push6" href={focus ? "/orders?risk=all" : "/orders"}>
           {focus ? "查看全部待履约" : "返回优先处理"}
         </Link>
       </div>
+      <RuleNote text={orderConclusion(rows)} items={rows.flatMap((j) => j.findings)} />
       <div className="risk6">
         {(
           [
@@ -186,7 +182,7 @@ function Orders() {
             : (queue < 0 ? "首单 · " : "") +
               queueNames[current] +
               " → " +
-              (rows[0] ? nextAction(rows[0]) : next[current])}
+              (rows[0] ? rows[0].button : next[current])}
           　·　展开七步流程
         </summary>
         <div className="flow6">
@@ -340,7 +336,7 @@ function Orders() {
                       {j.sku} × {j.qty}
                     </small>
                   </td>
-                  <td className={active(j) && urgent(j) ? (j.minutes <= 0 ? "red6" : "orange6") : "dim6"}>
+                  <td className={active(j) && j.urgent ? (j.minutes <= 0 ? "red6" : "orange6") : "dim6"}>
                     {active(j) ? remaining(j) : queueNames[j.queue]}
                   </td>
                   <td className={active(j) && j.reason ? "red6" : "dim6"}>
@@ -352,7 +348,10 @@ function Orders() {
                     {j.queue === 6 && (
                       <button
                         className="link6"
-                        onClick={() => save({ ...changes, [j.id]: patch(j, { queue: 0 }, "恢复待分配") })}
+                        onClick={() =>
+                          window.confirm("确认恢复待分配？" + hint) &&
+                          save({ ...changes, [j.id]: patch(j, { queue: 0 }, "恢复待分配") })
+                        }
                       >
                         恢复
                       </button>
@@ -449,6 +448,7 @@ function Orders() {
             choose(picked.id)
           }}
           hold={() => {
+            if (!window.confirm("确认搁置该订单？" + hint)) return
             save({ ...changes, [picked.id]: patch(picked, { queue: 6 }, "搁置") })
             show("")
           }}
@@ -496,6 +496,7 @@ function OrderDrawer({
           <b>{active(j) ? remaining(j) : queueNames[j.queue]}</b>　截止 {brt(j.deadlineAt)} BRT
           <br />
           {active(j) && j.reason ? "卡点 · " + j.reason : ""}
+          {j.findings.length > 0 && <small>规则 · {j.findings.map((f) => f.message).join(" / ")}</small>}
           {j.buffering && <p>平台允许发货时间 {brt(j.allowed)}，今日只能等待。</p>}
         </div>
         <h2>物流节点 · {j.logistics}</h2>

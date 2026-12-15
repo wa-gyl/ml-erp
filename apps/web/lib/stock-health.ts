@@ -1,3 +1,4 @@
+import { stockRule, byPriority } from "./insights/rules"
 import { readMock } from "./adapter"
 export const stock = readMock("stock")
 export const defaultRules = Object.fromEntries(stock.map((x) => [x.warehouse, { days: 14, min: 3 }]))
@@ -9,7 +10,9 @@ export function stockHealth(rules: typeof defaultRules) {
   return Array.from(new Set(stock.map((r) => r.sku))).map((sku) => {
     const rows = stock.filter((r) => r.sku === sku)
     const available = rows.reduce((n, r) => n + r.available, 0)
-    const low = rows.some((r) => !r.available || r.available < safetyOf(r, rules))
-    return { sku, available, low, rows }
+    const findings = rows
+      .flatMap((r) => stockRule(sku, r.warehouse, r.available, safetyOf(r, rules)) ?? [])
+      .sort(byPriority)
+    return { sku, available, low: !!findings.length, findings, rows }
   })
 }
