@@ -1,0 +1,22 @@
+.taxNotice,.taxSuccess,.queueLine,.ncmCard header,.ncmCard footer,.choices button>span{display:flex;align-items:center;gap:10px}
+.taxNotice,.taxSuccess{padding:12px 18px;border-radius:10px;margin-bottom:16px;font-size:13px}
+.taxNotice{position:sticky;top:48px;z-index:2;background:#fbf5e3;color:#765810;border:1px solid #efdfad}
+.taxSuccess{background:#eaf4ed;color:var(--green)}
+.queueLine{margin:22px 0 14px;color:var(--green);font-size:16px}
+.queueLine span,.ncmCard header span,.ncmCard small{color:var(--muted);font-size:12px}
+.ncmCard{margin-bottom:16px;padding:18px 21px}
+.ncmCard img{border-radius:9px}
+.ncmCard header span.ml-auto{color:#906912;background:#fcf7e9;padding:6px 12px;border-radius:7px}
+.ncmCard h2{font-size:15px;margin-bottom:3px}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:15px 0}
+.choices button{display:grid;align-content:start;text-align:left;gap:5px;padding:12px 15px;background:#fcfcfa;border:1px solid var(--edge);border-radius:10px}
+.choices button[aria-pressed=true]{background:#f4faf6;border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.choices b{font-size:18px;letter-spacing:.6px;color:var(--green)}
+.choices button>span{justify-content:space-between}
+.choices strong{font-weight:500}
+.choices .red{color:#a53327;background:#fcece7}
+.choices .red:before{background:#c24b37}
+.ncmCard footer{font-size:13px;margin-top:12px}
+.ncmCard footer .textLink{color:var(--muted);margin-right:10px}
+.ncmCard [role=alert]{color:#a53327}
+.ncmCard button:disabled{opacity:.55;cursor:not-allowed}

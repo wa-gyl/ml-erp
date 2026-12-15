@@ -1,18 +1,4 @@
 .toolsV3{--paper:#F5F6F8;--green:#2F6BFF;--gold:#2F6BFF;--edge:#E5E7EB;--ink:#1F2329;--muted:#646A73;--mono:ui-monospace,"Liberation Mono",monospace;background:var(--paper);color:var(--ink);font-size:13px;min-height:100vh}
-.toolsV3 .workspace{margin-left:200px;min-width:1060px}
-.toolRail{width:200px;position:fixed;inset:0 auto 0 0;background:white;border-right:1px solid var(--edge);display:flex;flex-direction:column;overflow:auto}
-.toolRail .brand{height:54px;min-height:54px;gap:10px;padding:0 20px;font-size:19px;border-bottom:1px solid var(--edge)}
-.toolRail .brand svg{color:var(--green);stroke-width:2.3}
-.toolRail nav{padding:12px 10px}
-.toolRail nav a,.toolRail summary,.toolRail nav button{display:flex;align-items:center;gap:11px;cursor:pointer;height:36px;padding:0 12px;margin-bottom:3px;border-radius:5px;width:100%;font-size:14px}
-.toolRail summary::-webkit-details-marker{display:none}
-.toolRail summary svg:last-child,.toolRail nav em{margin-left:auto}
-.toolRail details:not([open]) summary svg:last-child{transform:rotate(-90deg)}
-.toolRail nav details a{padding-left:40px;height:32px;font-size:13px;color:var(--muted)}
-.toolRail nav a:hover,.toolRail summary:hover{background:var(--paper)}
-.toolRail nav button:disabled{color:#979da6;cursor:not-allowed}
-.toolRail nav a[aria-current],.toolsV3 em{background:#edf3ff;color:var(--green);font-weight:600}
-.toolRail details:has([aria-current]) summary{color:var(--green)}
 .toolsV3 .profile{padding:14px 18px;border-top:1px solid var(--edge)}
 .toolsV3 .profile span{color:var(--green);background:#edf3ff;width:30px;height:30px;font-size:14px}
 .toolsV3 .profile small{color:var(--muted);margin:0}
@@ -74,10 +60,6 @@
 .toolsV3 .orderDetails div{display:flex;justify-content:space-between;border-bottom:1px solid var(--edge);padding:10px 0}
 .toolsV3 .orderDetails dt{color:var(--muted)}
 .toolsV3 .orderDetails dd{font-family:var(--mono)}
-.toolsV3 .toolRail nav details em{margin-left:auto;background:var(--paper);color:var(--muted);font:12px/18px var(--mono)}
-.toolsV3 .toolRail nav [aria-current] em{background:white;color:var(--green)}
-.toolsV3 .toolRail nav details a{height:30px;margin-bottom:1px}
-.toolsV3 .toolRail nav a,.toolsV3 .toolRail summary,.toolsV3 .toolRail nav button{height:34px}
 .toolsV3 .orderFilters{padding:10px 12px}
 .toolsV3 .orderFilters>div{gap:8px}
 .toolsV3 .pick{min-width:0}
