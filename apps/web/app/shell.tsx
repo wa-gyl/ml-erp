@@ -6,23 +6,29 @@ import { ChevronDown, Settings, Pin, UserRound, Globe2 } from "lucide-react"
 import { mainMenu, queues, groups, systemMenu } from "@/lib/bi-nav"
 import { Order, orderList } from "@/lib/operations"
 import { useLocal } from "@/lib/local"
+import { hint } from "@/lib/demo"
 import { ToolFrame } from "./tool-frame"
 
 import "./bi.css"
+import "./v6.css"
+
+function showHint({ target }: React.SyntheticEvent) {
+  const button = target instanceof Element ? target.closest("button") : null
+  if (button && !button.title.includes(hint)) button.title = [button.title, hint].filter(Boolean).join(" · ")
+}
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname()
-  const orders = path.startsWith("/orders"),
-    settings = path.startsWith("/settings")
-  const [changes] = useLocal<Record<string, Partial<Order>>>("p2.orders", {})
+  const settings = path.startsWith("/settings")
+  const [changes] = useLocal<Record<string, Partial<Order>>>("v6.orders", {})
   const items = orderList(changes)
   const [pinned] = useLocal<string[]>("bi.pinned", [])
   const group = Object.keys(groups).find((name) => groups[name].some(([, to]) => to === path)) || ""
   const [expanded, expand] = useState(group)
   useEffect(() => expand(group), [group, path])
   const area =
-    orders || path === "/workbench" ? (
-      <ToolFrame key={path} orders={orders}>
+    path === "/workbench" ? (
+      <ToolFrame key={path} orders={false}>
         {children}
       </ToolFrame>
     ) : settings ? (
@@ -31,7 +37,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       children
     )
   return (
-    <div className="biShell">
+    <div className="biShell" onPointerOverCapture={showHint} onFocusCapture={showHint}>
       <header className="biTop">
         <div className="biLogo">
           <svg width="30" height="28" viewBox="0 0 30 28" aria-hidden>
@@ -40,6 +46,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </svg>
           ML ERP <span>BI</span>
         </div>
+        <strong className="demoTag">演示数据·本地模拟</strong>
+        <span className="demoHint">{hint}</span>
         <div className="biStretch" />
         <label>
           <Globe2 size={15} />
@@ -89,7 +97,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                       {title}
                       {pinned.includes(to) && <Pin size={12} />}
                       {name === "订单管理" && (
-                        <small>{items.filter((o) => queues[o.queue][1] === to).length}</small>
+                        <small>
+                          {
+                            items.filter((o) =>
+                              to === "/orders" ? ![5, 6].includes(o.queue) : queues[o.queue][1] === to,
+                            ).length
+                          }
+                        </small>
                       )}
                     </Link>
                   ))}

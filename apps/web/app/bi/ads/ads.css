@@ -1,0 +1,18 @@
+.adStats{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.adStats>div{background:white;border:1px solid var(--line);border-radius:5px;padding:9px 11px}
+.adStats b{display:block;font-size:18px;line-height:29px}
+.adStats>div>div{color:var(--dim);font-size:11px;display:flex;align-items:center;gap:5px}
+.adStats span{display:inline-flex;align-items:center}
+.adStats small{white-space:nowrap}
+.adChart{display:block;width:100%;font-size:11px;fill:#64758b;padding:0 10px}
+.adLegend{font-size:12px;color:var(--dim)}
+.adLegend i{width:10px;height:10px;border-radius:2px;background:#306eff;margin-left:9px}
+.adLegend i:nth-child(2){background:#9bc7ff}
+.adLegend i:nth-child(3){background:#e08a20;height:3px;width:15px}
+.adDesk :is(.adDaily,.adObjects) tr{cursor:pointer}
+.adDesk .adDaily :is(td,th){padding:6px 5px}
+.adDesk .adDaily :is(td,th):nth-child(2){text-align:left}
+.adDesk .adObjects :is(td,th):is(:first-child,:last-child){position:sticky;background:white;left:0;box-shadow:2px 0 4px #1e3c5612}
+.adDesk .adObjects :is(td,th):last-child{left:auto;right:0;box-shadow:-2px 0 4px #1e3c5612}
+.adDesk .adObjects th:is(:first-child,:last-child){background:#f6f8fb}
+.adDesk .sheet{width:640px}

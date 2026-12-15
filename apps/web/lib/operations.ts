@@ -10,13 +10,14 @@ export const stockViews = [
 ]
 const initial = readMock("orders")
 export type Step = { action: string; at: string; failed: boolean }
-export type Order = Omit<(typeof initial)[number], "task" | "steps"> & {
+export type Order = Omit<(typeof initial)[number], "task"> & {
   task?: string
+  street?: string
   pushed?: boolean
   label?: boolean
   steps?: Step[]
 }
-export function orderList(changes: Record<string, Partial<Order>>) {
+export function orderList(changes: Record<string, Partial<Order>>): Order[] {
   return initial.map((o) => ({ ...o, ...changes[o.id] }))
 }
 

@@ -74,7 +74,7 @@ export function OrderDetails({
 
 export function OrderTable() {
   const { search } = useContext(Filters)
-  const [changes] = useLocal<Record<string, Partial<Order>>>("p2.orders", {})
+  const [changes] = useLocal<Record<string, Partial<Order>>>("v6.orders", {})
   const [selected, open] = useState<Order>()
   const [elapsed, tick] = useState(0)
   useEffect(() => {
