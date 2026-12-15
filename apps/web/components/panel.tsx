@@ -12,27 +12,9 @@ export function Page({
   children: React.ReactNode
 }) {
   const [state, setState] = useState("loading")
-  const [trace, setTrace] = useState("")
   useEffect(() => {
     const mode = new URLSearchParams(location.search).get("state")
     const timer = setTimeout(() => {
-      if (mode === "error") {
-        const trace_id = crypto.randomUUID().replaceAll("-", "")
-        setTrace(trace_id)
-        window.dispatchEvent(
-          new CustomEvent("mock-error", {
-            detail: {
-              trace_id,
-              source: "frontend",
-              time: new Date().toISOString(),
-              endpoint: location.pathname,
-              status: 503,
-              code: "MOCK_503",
-              message: title + "数据加载失败",
-            },
-          }),
-        )
-      }
       setState(mode || "ready")
     }, 250)
     return () => clearTimeout(timer)
@@ -56,10 +38,7 @@ export function Page({
       ) : state === "error" ? (
         <section className="panel blank">
           <CircleAlert />
-          <b>数据加载失败</b>
-          <button onClick={() => window.dispatchEvent(new Event("open-diagnostics"))}>
-            查看诊断 · {trace}
-          </button>
+          <b role="alert">数据加载失败，请稍后重试</b>
           <button
             className="primary"
             onClick={() => {

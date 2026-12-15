@@ -86,3 +86,18 @@
 .toolsV3 .orderActions button:not(:disabled):hover{text-decoration:underline;color:var(--green)}
 .toolsV3 .p2modal{border-radius:6px}
 .toolsV3 .orderDetails div{padding:8px 0}
+.dispatch{padding:12px;margin-bottom:10px}
+.dispatch>div,.dispatch ol,.dispatch li,.dispatch label{display:flex;align-items:center;gap:8px}
+.dispatch>div{margin-bottom:10px}
+.dispatch span,.dispatch label,.dispatch small{color:var(--muted);font-size:12px}
+.dispatch label{margin-left:auto;cursor:pointer}
+.dispatch li{position:relative;flex:1;padding:9px 10px;background:#f5f7fa;border-radius:5px;border:1px solid transparent}
+.dispatch i{background:#e2e8f2;border-radius:50%;width:22px;text-align:center;font:600 12px/22px Arial;color:#53647c}
+.dispatch small{display:block}
+.dispatch li[aria-current]{background:#edf4ff;border-color:#80acff;color:var(--blue)}
+.dispatch li[aria-current] i{background:var(--blue);color:white}
+.toolsV3 .orders td{height:48px}
+.toolsV3 .orders small{margin-top:1px;line-height:14px}
+.toolsV3 .orderActions{gap:6px}
+
+.toolsV3 .orderState[data-state="失败"]{color:#b83e26;background:#fff0eb}

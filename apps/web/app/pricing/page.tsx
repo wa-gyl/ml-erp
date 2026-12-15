@@ -15,7 +15,6 @@ import {
 import { Product, product as findProduct, readMock } from "@/lib/adapter"
 import { quote } from "@/lib/pricing"
 import { Drawer, Empty, Page } from "@/components/panel"
-import { ProductTabs } from "@/components/ops"
 import ProductInfo from "@/components/product"
 
 const rows = readMock("products").map((p) => ({ ...p, ...quote(p), type: p.bom ? "组合SKU" : "SKU" }))
@@ -154,7 +153,6 @@ export default function Pricing() {
         </button>
       }
     >
-      <ProductTabs />
       <section className="panel catalog types">
         <div className="tools">
           <label className="search">

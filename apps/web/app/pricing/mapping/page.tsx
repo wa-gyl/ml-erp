@@ -3,7 +3,7 @@ import { useState } from "react"
 import Image from "next/image"
 import { Link2 } from "lucide-react"
 import { Page, Empty } from "@/components/panel"
-import { ProductTabs, SearchBox, Select, Modal } from "@/components/ops"
+import { SearchBox, Select, Modal } from "@/components/ops"
 import { product, readMock } from "@/lib/adapter"
 import { useLocal } from "@/lib/local"
 import { pairState } from "@/lib/operations"
@@ -27,8 +27,7 @@ export default function Mapping() {
   )
   const chosen = stock.find((s) => s.unit === unit)
   return (
-    <Page title="商品与定价">
-      <ProductTabs mapping />
+    <Page title="配对管理">
       <section className="panel">
         <div className="tools">
           <SearchBox label="搜索平台 SKU、链接或仓库 SKU" value={query} set={search} />

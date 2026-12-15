@@ -1,7 +1,6 @@
 "use client"
 import { useContext, useState, useEffect } from "react"
-import Link from "next/link"
-import { ChevronRight, ShoppingBag } from "lucide-react"
+import { ShoppingBag } from "lucide-react"
 import { Filters } from "@/app/tool-frame"
 import { Order, orderList, queueNames } from "@/lib/operations"
 import { useLocal } from "@/lib/local"
@@ -44,7 +43,9 @@ export function OrderDetails({
     ["下单时间", timestamp(o.paid + 3)],
     ["付款时间", timestamp(o.paid)],
     ["剩余发货", o.queue === 5 ? "—" : countdown(o.deadline - elapsed)],
-    ["仓库", o.warehouse],
+    ["仓库", o.queue === 0 ? "待分配" : o.warehouse],
+    ["推仓任务", o.task || "—"],
+    ["面单", o.label || o.printed ? "已获取" : "待获取"],
     ["物流方式", o.agency ? "Mercado Envios Agências · 网点揽件" : "3PL"],
     ["发票", o.invoiced ? "已开票" : "未开票"],
     ["打印状态", o.printed ? "已打印" : "未打印"],
@@ -56,6 +57,14 @@ export function OrderDetails({
           <div key={label}>
             <dt>{label}</dt>
             <dd>{value}</dd>
+          </div>
+        ))}
+        {o.steps?.map((step, i) => (
+          <div key={i}>
+            <dt>{step.at}</dt>
+            <dd>
+              {step.action} · {step.failed ? "失败" : "完成"}
+            </dd>
           </div>
         ))}
       </dl>
@@ -83,10 +92,6 @@ export function OrderTable() {
           <ShoppingBag />
           最近订单
         </h2>
-        <Link href="/orders" className="textLink">
-          订单与售后
-          <ChevronRight size={14} />
-        </Link>
       </div>
       <table>
         <thead>

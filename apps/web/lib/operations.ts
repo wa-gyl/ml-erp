@@ -1,17 +1,21 @@
 import { readMock } from "./adapter"
-export const queueNames = ["待分配", "待开票", "待发货", "待打单", "待揽收", "已发货", "已搁置"]
-export const queuePaths = ["assign", "invoice", "pending", "print", "pickup", "shipped", "held"]
+export const queueNames = ["待分配", "待开票", "待发货", "待打单", "待揽收", "已发货", "已搁置", "分配结果"]
+export const queuePaths = ["assign", "invoice", "pending", "print", "pickup", "shipped", "held", "allocated"]
 export const stockViews = [
   ["库存大盘", "/inventory/overview"],
   ["库存清单", "/inventory"],
   ["库存盘点", "/inventory/count"],
   ["库存流水", "/inventory/ledger"],
   ["库存同步", "/inventory/sync"],
-  ["商品列表", "/pricing"],
-  ["配对管理", "/pricing/mapping"],
 ]
 const initial = readMock("orders")
-export type Order = (typeof initial)[number]
+export type Step = { action: string; at: string; failed: boolean }
+export type Order = Omit<(typeof initial)[number], "task" | "steps"> & {
+  task?: string
+  pushed?: boolean
+  label?: boolean
+  steps?: Step[]
+}
 export function orderList(changes: Record<string, Partial<Order>>) {
   return initial.map((o) => ({ ...o, ...changes[o.id] }))
 }

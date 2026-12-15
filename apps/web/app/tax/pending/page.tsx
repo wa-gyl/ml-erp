@@ -1,6 +1,5 @@
 "use client"
 import { useState } from "react"
-import Link from "next/link"
 import Image from "next/image"
 import { Check, RefreshCw, ClipboardList, CircleCheck } from "lucide-react"
 import { Page, Empty } from "@/components/panel"
@@ -93,14 +92,7 @@ export default function Pending() {
   const [items, set] = useState<Item[]>(sample)
   const [message, note] = useState("")
   return (
-    <Page
-      title="税务待确认"
-      actions={
-        <Link className="outlineBtn" href="/pricing">
-          返回商品列表
-        </Link>
-      }
-    >
+    <Page title="税务待确认">
       <div className="taxNotice">AI 建议，需人工确认；确认人对 NCM 正确性负责</div>
       {message && (
         <div className="taxSuccess">

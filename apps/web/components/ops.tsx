@@ -1,19 +1,6 @@
 "use client"
 import { useEffect, useRef } from "react"
-import Link from "next/link"
 import { Search, X, ChevronDown } from "lucide-react"
-export function ProductTabs({ mapping = false }: { mapping?: boolean }) {
-  return (
-    <section className="tabs">
-      <Link aria-current={!mapping ? "page" : undefined} href="/pricing">
-        商品列表
-      </Link>
-      <Link aria-current={mapping ? "page" : undefined} href="/pricing/mapping">
-        配对管理
-      </Link>
-    </section>
-  )
-}
 export function Tabs({
   items,
   current,
