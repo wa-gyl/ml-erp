@@ -110,6 +110,7 @@ function DemoApprovals() {
 }
 
 const fields: Record<string,string> = {
+  sku_code:"SKU",purchase_cny:"采购价 CNY",weight_kg:"重量 kg",package_cm:"包装 cm",carton_cm:"外箱 cm",units:"装箱数",usd_per_cbm:"海运 USD/m³",note:"备注",source:"同步来源",quantity:"平台库存",
   purchase:"采购", inbound:"头程", commission:"佣金", last_mile:"尾程", packing:"打包", return_loss:"退款退货损失", net_profit:"净损益", reviews:"新增评价",
   target_metric:"目标指标", target_value:"目标值", exhausted_early:"日终前耗尽预算", strategy:"打法", started:"阶段开始日", target_roas:"目标 ROAS", loss_limit:"亏损上限 R$",
   watch_days:"观察期天数", goal_orders:"目标单量", goal_reviews:"目标评价", ctr_floor:"CTR 止损线 %", cvr_floor:"CVR 止损线 %",
@@ -125,8 +126,8 @@ function display(key: string, value: unknown) {
   return String(value)
 }
 function flatten(row: Record<string,unknown>) {
-  const { targeting, ...rest } = row
-  return {...rest, ...(targeting as Record<string,unknown>)}
+  const { targeting, carton, ...rest } = row
+  return {...rest, ...(carton as Record<string,unknown>), ...(targeting as Record<string,unknown>)}
 }
 
 export default function Approvals() {
@@ -150,14 +151,15 @@ export default function Approvals() {
       return <section className="box6 cap6" key={a.id}>
         <div className="row6">
           <small>#{a.id}</small><b>{a.subject} · {a.action}</b>
-          <span className="pill6">{status[a.status]}</span>
+          <span className="pill6">{a.execution_error ? "已批准 · 执行失败" : status[a.status]}</span>
           <small>{a.requested_by} 提交于 {brt(Date.parse(a.created_at))}</small>
           {a.status === "pending" ? <div className="push6 row6">
             <button className="btn6 blue6" disabled={busy} onClick={() => decide(a.id,true)}>批准</button>
             <button className="btn6" disabled={busy} onClick={() => decide(a.id,false)}>拒绝</button>
           </div> : <small className="push6">{a.decided_by} 处理于 {brt(Date.parse(a.decided_at))}</small>}
         </div>
-        {Object.keys(after).filter(k => (before[k] ?? null) !== (after[k] ?? null)).map(k =>
+        {a.execution_error && <p className="red6">{a.execution_error}</p>}
+        {Object.keys(after).filter(k => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)).map(k =>
           <p className="cap6" key={k}>{fields[k] ?? k}　{display(k,before[k])} → <b>{display(k,after[k])}</b></p>)}
       </section>
     })}

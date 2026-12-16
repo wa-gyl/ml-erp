@@ -1,4 +1,6 @@
 "use client"
+import { useOperations } from "@/components/local-operations"
+import LocalPricing from "./local"
 import { useState } from "react"
 import Image from "next/image"
 import {
@@ -126,6 +128,10 @@ function CalculatorPanel({ product }: { product: Product }) {
 }
 
 export default function Pricing() {
+  return useOperations() ? <LocalPricing /> : <DemoPricing />
+}
+
+function DemoPricing() {
   const [selected, setSelected] = useState<Product>()
   const [sort, setSort] = useState<Key>()
   const [asc, setAsc] = useState(true)

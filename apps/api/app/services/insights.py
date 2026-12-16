@@ -14,6 +14,7 @@ from app.models.orders import Order
 from app.models.sku import Sku
 from app.scope import scope, scoped
 from app.services.product_ads import diagnostics
+from app.services.inventory import low_threshold
 from app.services.strategy import COLD, STABLE, policies, progress, cold_alerts
 
 BRT = timezone(timedelta(hours=-3))
@@ -119,7 +120,7 @@ def evaluate(db, start, end, now, stages):
     positions = {}
     for p in db.scalars(scoped(Position)):
         positions[p.sku_id, p.warehouse_id] = p
-        threshold = max(2, p.safety)
+        threshold = low_threshold(p)
         if p.available < threshold:
             out = p.available <= 0
             gap = threshold - p.available

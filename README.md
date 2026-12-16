@@ -10,7 +10,7 @@ make migrate
 
 访问 [首页](http://localhost:8080/) 和 [健康检查](http://localhost:8080/healthz)。正常时返回 HTTP 200 和 status、version、db 三个字段。健康检查执行 SELECT 1，不依赖表迁移。直接执行 docker compose up 也可启动服务，首次仍需另行迁移。
 
-仅在开发演示库运行 `make seed` 导入本地样本。默认仍用浏览器演示模式。点顶栏「切换本地 API」并使用下方单 owner 配置登录，即可在今日行动台、广告流量和订单履约使用数据库事实与规则洞察，并在审批中心处理变更。详见 [后端第二阶段](docs/backend-m2.md)、 [后端第一阶段](docs/backend-m1.md)、[OpenAPI](http://localhost:8080/docs) 和 [UI v6](docs/UI-v6.md)。
+仅在开发演示库运行 `make seed` 导入本地样本。默认仍用浏览器演示模式。点顶栏「切换本地 API」并使用下方单 owner 配置登录，即可在今日行动台、广告流量、订单履约、商品与定价、库存管理和售后消息使用数据库事实与规则洞察，并在审批中心处理变更。详见 [后端第三阶段](docs/backend-m3.md)、[后端第二阶段](docs/backend-m2.md)、 [后端第一阶段](docs/backend-m1.md)、[OpenAPI](http://localhost:8080/docs) 和 [UI v6](docs/UI-v6.md)。
 
 ## 验证与停止
 
@@ -43,7 +43,7 @@ make migrate
 
 首次启动并迁移后，在交互终端运行 `docker compose exec api python -m app.auth`，输入 12 至 256 字符的 owner 密码。把生成的三行替换到本地 .env 对应变量，运行 `docker compose up -d --wait api`。不提供默认密码。请单独备份 ML_TOKEN_KEY，已有凭证时不可直接换密钥。未配置 ML 参数不影响 SKU 接口。
 
-运营接口 /api/v1/ops 支持同源 owner 会话或 Bearer JWT，所有写入必须创建审批单再单独批准。其余原有接口按各自契约使用 Bearer JWT 和 X-Owner-Approve 头。登录令牌一小时过期。该确认只代表当前单用户批准，无独立审批人。不得传入 tenant_id、store_id。
+运营、SKU 和库存接口支持同源 owner 会话或 Bearer JWT。业务写入返回 202 创建待审单，须在审批中心单独批准。X-Owner-Approve 无法放行。登录令牌一小时过期。单 owner 可分两步处理。不得传入 tenant_id、store_id。
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
@@ -91,14 +91,14 @@ make migrate
 
 ## M2.5 · 库存双源（独立于 M2 成本和定价）
 
-先执行 make migrate 升至 0003。使用前述 owner 配置登录 [库存页](http://localhost:8080/inventory)。此分支不启用真实 MCP，演示数据仅由显式的 make seed 导入。自有仓仅展示 warehouse 中的 own 档案。
+先执行 make migrate 升至最新版本。使用前述 owner 配置登录 [库存页](http://localhost:8080/inventory)。此分支不启用真实 MCP，演示数据仅由显式的 make seed 导入。自有仓可在本地盘点，不参与双源推送。
 
 - MCP-A 通过 app/ml_client/inventory.py 读取平台库存，并且仅允许带版本号和幂等键的绝对数量写入。MCP-B 只提供 read。协议、DTO、Fake 和拟定的传输字段位于 integrations/inventory，尚未由真实服务商验证。
-- API 的 sources 依赖和 Arq 的 inventory 上下文接收同一类型 Sources。两者默认未接入。未接入时页面禁用同步、手动接口返回 503、定时任务跳过。运行 `docker compose exec api arq app.workers.inventory.WorkerSettings` 可启动独立调度进程，默认 Compose 不额外常驻 worker。平台每 10 分钟、WMS 每 5 分钟，使用完整快照。
+- API 仅使用数据库构造的本地 Fake 双源。Arq 未配置客户端时跳过。运行 `docker compose exec api arq app.workers.inventory.WorkerSettings` 可启动独立调度进程，默认 Compose 不额外常驻 worker。平台每 10 分钟、WMS 每 5 分钟，使用完整快照。
 - 测试使用事务内显式三向映射。在本阶段不提供仓库及映射编辑功能。sku_mapping 保存两个仓库引用、内部 SKU、item、variant、WMS SKU、覆盖天数和最低保留。无变体必须显式传空串。每条平台链接及变体、每个仓内 WMS SKU 仅可映射一次，避免重复分配。未映射数据不生成目标。
 - listing_stock 和 warehouse_stock 按 stock_sync_log 保存快照。stock_target 引用双方快照。唯一合并逻辑在 services/inventory.py。近 7 日销量乘覆盖天数除以 7 后四舍五入，与最低保留量（默认 3）取大。可售上限取 WMS 可用减安全库存和平台容量中的较小值，目标最低为 0。在途不参与计算。
-- GET /api/v1/inventory 查看汇总。POST /api/v1/inventory/sync/platform 和 /api/v1/inventory/sync/wms 手动拉取，不触发平台写入。最新同步失败、快照超过相应周期、链接失效或映射不完整时阻止推送。
-- POST /api/v1/inventory/targets/{id}/approve 使用 owner JWT 和 X-Owner-Approve: true。人工修改时额外要求 JSON 布尔字段 manual_confirmed 为 true。stock_op、approval 与 external_ops 同事务提交后，当前请求才调用 MCP-A。键为 tenant_id:sku_id:三方仓ID:目标量:圣保罗日期，重复请求返回原操作状态。
+- GET /api/v1/inventory 查看汇总。POST /api/v1/inventory/sync/platform 和 /api/v1/inventory/sync/wms 提交同步申请，批准后拉取本地快照。最新同步失败、快照超过相应周期、链接失效或映射不完整时阻止推送。
+- POST /api/v1/inventory/targets/{id}/approve 仅提交推送申请。人工修改时额外要求 JSON 布尔字段 manual_confirmed 为 true。单独批准后，stock_op、approval、external_ops 和本地模拟平台数量在同一事务处理。键为 tenant_id:sku_id:三方仓ID:目标量:圣保罗日期，重复处理返回 409。
 - 普通失败首次尝试后最多再试三次，死信由管理员在服务端排查。版本冲突与失效链接立即停止，不盲重试。回执或后续快照不符显示推送未生效。本阶段不自动恢复进程中断时遗留的 pending 操作，需要人工核对。
 - 执行 `docker compose exec -T api python -m pytest -q tests/test_inventory.py tests/test_inventory_mcp.py` 单独验证库存逻辑和 MCP 契约。
 

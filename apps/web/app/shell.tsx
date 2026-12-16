@@ -34,7 +34,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 function Frame({children, enter}: {children: React.ReactNode; enter: () => void}) {
   const path = usePathname()
   const api = useOperations()
-  const live = ["/", "/bi/ads", "/approvals"].includes(path) || path.startsWith("/orders")
+  const live = ["/", "/bi/ads", "/approvals", "/pricing", "/aftersales"].includes(path) || path.startsWith("/orders") || path.startsWith("/inventory")
   const settings = path.startsWith("/settings")
   const [changes] = useLocal<Record<string, Partial<Order>>>("v6.orders", {})
   const items = api?.jobs ?? orderList(changes)

@@ -1,4 +1,6 @@
 "use client"
+import { useOperations } from "@/components/local-operations"
+import LocalAftersales from "./local"
 import Image from "next/image"
 import { useState, useEffect } from "react"
 import { Languages, ClipboardList, MessageCircle, ClipboardCheck } from "lucide-react"
@@ -13,6 +15,10 @@ const states = ["全部", "待处理", "处理中", "已完成", "超时"]
 const products = readMock("products")
 type Edit = { state: string; agent: string; note: string }
 export default function Aftersales() {
+  return useOperations() ? <LocalAftersales /> : <DemoAftersales />
+}
+
+function DemoAftersales() {
   const [filter, set] = useState("全部")
   const [order, setOrder] = useState("")
   useEffect(() => {

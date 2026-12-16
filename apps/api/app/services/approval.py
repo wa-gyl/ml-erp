@@ -12,6 +12,9 @@ from app.models.orders import Order
 from app.models.operations import Strategy
 from app.services.strategy import Policy, references, COSTS, realized
 from app.models.sku import Sku
+from app.models.m1 import SkuCost
+from app.services.pricing import Cost
+from app.services import inventory
 from app.scope import scoped, scope
 from app.services.integration import expired, read
 from app.services.insights import BRT, NEXT, fulfillment
@@ -110,6 +113,34 @@ def order_patch(db, o, action, value, retry):
 
 
 def plan(db, kind, key, action, command):
+    if kind == "sku":
+        code = command["sku_code"]
+        require(not db.scalar(scoped(Sku).filter_by(sku_code=code)), "SKU 编码已存在")
+        return Sku(**scope()), code, {}, command
+    if kind == "cost":
+        sku = locked(db, Sku, key)
+        last = db.scalar(scoped(SkuCost).filter_by(sku_id=key).order_by(SkuCost.id.desc()).limit(1))
+        before = Cost.model_validate(last, from_attributes=True).model_dump(mode="json") if last else {}
+        require(not last or Cost.model_validate(before) != Cost.model_validate(command), "成本未变化")
+        return SkuCost(**scope(), sku_id=key, **command), sku.sku_code, before, command
+    if kind == "sync":
+        source = command["source"]
+        inventory.lock(db)
+        last = inventory.latest(db, source)
+        return None, action, {"snapshot": last.id if last else None}, {"source": source}
+    if kind == "push":
+        inventory.lock(db)
+        target = locked(db, inventory.Target, key)
+        mapping, dto = inventory.validate_target(db, target)
+        require(not dto.manual or command["manual_confirmed"], "平台库存已人工修改，需要再次确认")
+        require(not db.scalar(scoped(inventory.StockOp).filter_by(key=inventory.push_key(mapping, target))),
+                "该目标今日已处理，请重新同步核对")
+        pos = db.scalar(scoped(Position).filter_by(sku_id=mapping.sku_id, warehouse_id=mapping.warehouse_id))
+        if pos:
+            balance = locked(db, inventory.Balance, target.balance_id)
+            require(pos.mapped and pos.available == balance.available and pos.platform_quantity == dto.quantity,
+                    "盘点或平台库存已变化，请重新同步")
+        return pos, dto.item, {"quantity": dto.quantity}, {"quantity": target.target}
     if kind == "strategy":
         c = locked(db, Campaign, key)
         level = command["level"]
@@ -146,6 +177,11 @@ def plan(db, kind, key, action, command):
             return Daily(**scope(), campaign_id=key, date=day), subject, {}, patch
     else:
         patch = command
+        if kind == "inventory":
+            subject = locked(db, Sku, row.sku_id).sku_code + " · " + locked(db, Warehouse, row.warehouse_id).code
+        if kind == "ticket":
+            subject = locked(db, Order, row.order_id).number + " · " + row.category
+        require(any(getattr(row, k) != v for k, v in patch.items()), "内容未变化")
     before = {f: getattr(row, f) for f in set(fields).union(patch)}
     before = {k: str(v) if isinstance(v, Decimal) else v for k, v in before.items()}
     if "targeting" in patch:

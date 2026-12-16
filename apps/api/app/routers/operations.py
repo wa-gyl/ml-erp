@@ -13,6 +13,9 @@ from app.routers.integration import user
 from app.models.operations import OperationApproval
 from app.services.approval import lock_store, locked, plan
 from app.services.workspace import workspace
+from app.services import inventory as stock
+from app.models.sku import Sku
+from sqlalchemy.exc import IntegrityError
 from app.services.strategy import Policy
 from app.db import session
 from app.models.inventory import Warehouse
@@ -129,6 +132,7 @@ class StepView(Identity):
 
 
 class TicketView(Identity):
+    note: str | None
     order_id: int
     category: str
     state: str
@@ -154,6 +158,7 @@ class Balance(Input):
 
 
 class TicketState(Input):
+    note: str = Field(default="", max_length=2000)
     state: Literal["待处理", "处理中", "已完成", "超时"]
 
 
@@ -245,6 +250,7 @@ class Decision(Input):
 
 
 class ApprovalView(Identity):
+    execution_error: str | None
     kind: str
     key: int
     subject: str
@@ -259,8 +265,11 @@ class ApprovalView(Identity):
 
 
 def log(db, a):
+    changes = dict(approval_id=a.id, status=a.status, before=a.before, after=a.after)
+    if a.execution_error:
+        changes["execution_error"] = a.execution_error
     db.add(Audit(**scope(), actor=a.decided_by or a.requested_by, action=a.action, subject=a.subject,
-                 changes=dict(approval_id=a.id, status=a.status, before=a.before, after=a.after)))
+                 changes=changes))
 
 
 def submit(db, kind, key, action, command):
@@ -296,8 +305,15 @@ def propose(data: Proposal, db: DB):
     return submit(db, data.kind, data.key, data.action, dict(value=data.value, retry=data.retry))
 
 
+def sources():
+    return None
+
+
+Clients = Annotated[stock.Sources | None, Depends(sources)]
+
+
 @router.post("/approvals/{key}/decision", response_model=ApprovalView)
-def decide(key: int, data: Decision, db: DB, actor=Depends(user)):
+def decide(key: int, data: Decision, db: DB, clients: Clients, actor=Depends(user)):
     lock_store(db)
     a = locked(db, OperationApproval, key)
     if a.status != "pending":
@@ -306,7 +322,24 @@ def decide(key: int, data: Decision, db: DB, actor=Depends(user)):
         row, subject, before, after = plan(db, a.kind, a.key, a.action, a.command)
         if (subject, before, after) != (a.subject, a.before, a.after):
             raise HTTPException(409, "原值已变化，请拒绝旧单并重新提交")
-        for field, value in after.items():
+        if a.kind in ("sync", "push"):
+            clients = clients or stock.local_sources(db)
+            try:
+                if a.kind == "sync":
+                    stock.sync(db, clients, a.command["source"], commit=False)
+                else:
+                    result = stock.approve(db, clients, a.key, a.command["manual_confirmed"], actor)
+                    if result["status"] != "done":
+                        raise HTTPException(409, "该推送已处理，请重新同步")
+                    if row:
+                        row.platform_quantity = after["quantity"]
+            except stock.ExecutionFailure as exc:
+                a.status, a.decided_by, a.decided_at = "approved", actor, datetime.now(BRT)
+                a.execution_error = exc.detail
+                log(db, a)
+                db.commit()
+                raise
+        for field, value in ({} if a.kind in ("sync", "push", "cost") else after).items():
             if before.get(field) != value:
                 if value is not None and row.__table__.c[field].type.python_type is Decimal:
                     value = Decimal(value)
@@ -315,7 +348,14 @@ def decide(key: int, data: Decision, db: DB, actor=Depends(user)):
                 setattr(row, field, value)
         if a.kind == "campaign" and a.action in ("调整目标 ROAS", "改预算"):
             row.adjusted_on = datetime.now(BRT).date()
-        db.add(row)
+        if row is not None:
+            db.add(row)
+        if a.kind == "sku":
+            try:
+                db.flush()
+            except IntegrityError:
+                db.rollback()
+                raise HTTPException(409, "SKU 编码不可用") from None
         if a.kind == "order":
             db.add(Step(**scope(), order_id=a.key, queue=row.queue, action=a.action, failed=False))
     a.status = "approved" if data.approve else "rejected"
@@ -344,7 +384,7 @@ def record_balance(key: int, data: Balance, db: DB):
 
 @router.patch("/tickets/{key}", status_code=202, response_model=ApprovalView)
 def ticket_state(key: int, data: TicketState, db: DB):
-    return submit(db, "ticket", key, "ticket.state", data.model_dump())
+    return submit(db, "ticket", key, "ticket.state", data.model_dump(exclude_unset=True))
 
 
 @router.patch("/orders/{key}/hold", status_code=202, response_model=ApprovalView)
@@ -356,3 +396,24 @@ def hold_order(key: int, data: Hold, db: DB):
 def seller_workspace(db: DB, days: Days = 30, end: date | None = None):
     """店铺运营视图。广告金额为分，含上一个等长周期，订单时间为毫秒时间戳。"""
     return workspace(db, days, end)
+
+
+@router.get("/stock-room")
+def stock_room(db: DB):
+    products = {s.id: s.sku_code for s in db.scalars(scoped(Sku))}
+    warehouses = {w.id: w.code for w in db.scalars(scoped(Warehouse))}
+    rows = []
+    for p in db.scalars(scoped(Position).order_by(Position.id)):
+        if p.sku_id not in products or p.warehouse_id not in warehouses:
+            continue
+        target = max(0, stock.stock_limit(p.available, p.capacity, p.safety)) if p.mapped and p.capacity is not None else None
+        rows.append(dict(id=p.id, sku=products[p.sku_id], warehouse=warehouses[p.warehouse_id],
+                         available=p.available, transit=p.transit, safety=p.safety, target=target,
+                         mapped=p.mapped, risk=p.available < stock.low_threshold(p)))
+    ledger = [dict(id=a.id, subject=a.subject, at=a.decided_at, actor=a.decided_by,
+                   before=a.before, after=a.after, delta=a.after["available"] - a.before["available"])
+              for a in db.scalars(scoped(OperationApproval).filter_by(kind="inventory", status="approved")
+                                  .order_by(OperationApproval.decided_at.desc()))]
+    return dict(rows=rows, ledger=ledger, total=sum(r["available"] for r in rows),
+                transit=sum(r["transit"] for r in rows), low=sum(r["risk"] for r in rows),
+                missing=sum(not r["mapped"] for r in rows))
