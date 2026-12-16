@@ -1,6 +1,92 @@
 {
   "components": {
     "schemas": {
+      "ApprovalView": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "after": {
+            "additionalProperties": true,
+            "title": "After",
+            "type": "object"
+          },
+          "before": {
+            "additionalProperties": true,
+            "title": "Before",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "requested_by": {
+            "title": "Requested By",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "key",
+          "subject",
+          "action",
+          "before",
+          "after",
+          "status",
+          "requested_by",
+          "created_at",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "ApprovalView",
+        "type": "object"
+      },
       "AuditView": {
         "properties": {
           "action": {
@@ -436,18 +522,6 @@
           "date"
         ],
         "title": "DailyView",
-        "type": "object"
-      },
-      "Decision": {
-        "additionalProperties": false,
-        "properties": {
-          "manual_confirmed": {
-            "default": false,
-            "title": "Manual Confirmed",
-            "type": "boolean"
-          }
-        },
-        "title": "Decision",
         "type": "object"
       },
       "Evidence": {
@@ -1096,6 +1170,47 @@
         "title": "Platform",
         "type": "object"
       },
+      "Proposal": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "maxLength": 24,
+            "minLength": 1,
+            "title": "Action",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "campaign",
+              "order"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "retry": {
+            "default": false,
+            "title": "Retry",
+            "type": "boolean"
+          },
+          "value": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "action"
+        ],
+        "title": "Proposal",
+        "type": "object"
+      },
       "Shop": {
         "properties": {
           "currency": {
@@ -1435,6 +1550,32 @@
         ],
         "title": "WarehouseView",
         "type": "object"
+      },
+      "app__routers__inventory__Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "manual_confirmed": {
+            "default": false,
+            "title": "Manual Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "Decision",
+        "type": "object"
+      },
+      "app__routers__operations__Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "Decision",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1709,7 +1850,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Decision"
+                "$ref": "#/components/schemas/app__routers__inventory__Decision"
               }
             }
           },
@@ -1932,6 +2073,137 @@
         ]
       }
     },
+    "/api/v1/ops/approvals": {
+      "get": {
+        "operationId": "approvals_api_v1_ops_approvals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalView"
+                  },
+                  "title": "Response Approvals Api V1 Ops Approvals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approvals",
+        "tags": [
+          "本地运营"
+        ]
+      },
+      "post": {
+        "operationId": "propose_api_v1_ops_approvals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Proposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Propose",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/approvals/{key}/decision": {
+      "post": {
+        "operationId": "decide_api_v1_ops_approvals__key__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__routers__operations__Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
     "/api/v1/ops/audit": {
       "get": {
         "operationId": "audit_api_v1_ops_audit_get",
@@ -2004,16 +2276,6 @@
               "title": "Key",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2027,11 +2289,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CampaignView"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -2081,16 +2343,6 @@
               "title": "Day",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2104,11 +2356,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DailyView"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -2358,16 +2610,6 @@
               "title": "Key",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2381,11 +2623,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InventoryView"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -2485,16 +2727,6 @@
               "title": "Key",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2508,11 +2740,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrderView"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -2691,16 +2923,6 @@
               "title": "Key",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2714,11 +2936,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketView"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -2771,6 +2993,72 @@
           }
         ],
         "summary": "Warehouses",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/workspace": {
+      "get": {
+        "description": "店铺运营视图。广告金额为分，含上一个等长周期，订单时间为毫秒时间戳。",
+        "operationId": "seller_workspace_api_v1_ops_workspace_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Seller Workspace",
         "tags": [
           "本地运营"
         ]
@@ -3046,6 +3334,20 @@
       }
     },
     "/api/v1/settings/session": {
+      "delete": {
+        "operationId": "end_session_api_v1_settings_session_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "End Session"
+      },
       "get": {
         "operationId": "logged_in_api_v1_settings_session_get",
         "responses": {

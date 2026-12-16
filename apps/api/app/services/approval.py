@@ -1,0 +1,144 @@
+"""Plan changes from locked store facts. Never accept a browser-supplied patch."""
+from datetime import date, datetime
+from decimal import Decimal
+
+from fastapi import HTTPException
+
+from app.models.inventory import Warehouse
+from app.models.integration import IntegrationSetting
+from app.models.operations import Campaign, Daily, Position, Step, Store, Ticket
+from app.models.orders import Order
+from app.models.sku import Sku
+from app.scope import scoped, scope
+from app.services.integration import expired, read
+from app.services.insights import BRT, NEXT, fulfillment
+
+
+def lock_store(db):
+    if not db.scalar(scoped(Store).with_for_update()):
+        raise HTTPException(409, "请先初始化本地店铺")
+
+
+def locked(db, model, key):
+    row = db.scalar(scoped(model).filter_by(id=key).with_for_update())
+    if not row:
+        raise HTTPException(404, "记录不存在")
+    return row
+
+
+def require(ok, message="当前状态不允许此操作，请刷新后重试"):
+    if not ok:
+        raise HTTPException(409, message)
+
+
+def campaign_patch(c, action, value):
+    require(c.paused == (action == "恢复"))
+    if action in ("暂停", "恢复"):
+        return {"paused": action == "暂停"}
+    if action in ("调竞价", "改预算", "改售价", "补货", "改主图"):
+        require(value.isascii() and value.isdigit() and len(value) <= 10, "请检查数字格式")
+        value = int(value)
+        if action != "改主图":
+            require(value > 0)
+    if action in ("调竞价", "改预算"):
+        return {"bid" if action == "调竞价" else "budget": f"{Decimal(value) / 100:.2f}"}
+    field = {"改售价": "price", "补货": "restock", "改主图": "photo", "改标题": "name", "否词": "negative"}.get(action)
+    require(field)
+    if field == "photo":
+        require(value in (0, 1, 3, 6, 8, 9, 13, 14))
+    elif field == "restock":
+        require(value <= 999999)
+        value += c.targeting.get("restock", 0)
+    elif field == "negative":
+        require(value == c.targeting["term"])
+    elif field == "name":
+        require(value)
+    return {"targeting": {**c.targeting, field: value}}
+
+
+def order_patch(db, o, action, value, retry):
+    require(o.number and o.queue != 5)
+    if o.queue == 6:
+        require(action in ("恢复", "恢复待分配"))
+        prev = db.scalar(scoped(Step).filter_by(order_id=o.id).where(Step.queue != 6)
+                         .order_by(Step.id.desc()).limit(1))
+        return dict(queue=prev.queue if prev and action == "恢复" else 0)
+    if action == "搁置":
+        return dict(queue=6)
+    if action == "补地址":
+        require(o.address_missing and value)
+        return dict(address_missing=False, street=value)
+    warehouse = o.warehouse_id
+    if action == "分仓":
+        w = db.scalar(scoped(Warehouse).filter_by(code=value))
+        require(w and o.queue != 4, "请检查仓库和订单状态")
+        warehouse = w.id
+    pos = db.scalar(scoped(Position).filter_by(sku_id=o.sku_id, warehouse_id=warehouse).with_for_update())
+    if action == "分仓":
+        require(pos and pos.mapped, "仓库 SKU 未映射，请先配对")
+        require(pos.available >= o.qty, "库存不足，请改仓")
+        return dict(queue=7, warehouse_id=warehouse, task="WH-" + o.number[-8:], failure="", label_status=None)
+    for insight in fulfillment(o, pos, datetime.now(BRT)):
+        if insight.reasonCode == "ORDER_EXPIRING_OR_OVERDUE":
+            continue
+        if retry and insight.reasonCode in ("PUSH_FAILED", "INVOICE_FAILED", "LABEL_REJECTED"):
+            continue
+        raise HTTPException(409, insight.message)
+    expected = "打单" if o.queue == 3 and o.label_status else NEXT[o.queue]
+    require(action == expected and o.queue != 0, "请先" + expected)
+    auth = {"开票": ("invoice", "发票系统"), "打单": ("ml", "美客多"),
+            "取面单": ("ml", "美客多"), "推仓": ("warehouse", "海外仓")}
+    if action in auth:
+        key, name = auth[action]
+        setting = db.scalar(scoped(IntegrationSetting).filter_by(key=key).with_for_update())
+        require(setting and setting.status == "authorized" and not expired(read(setting)),
+                "请先在设置里完成 " + name + " 授权")
+    if action in ("打单", "取面单", "发货"):
+        require(o.invoice_status == "已开票", "请先开票")
+    if action == "发货":
+        require(o.label_status == "已打印", "请先打印面单")
+    patch = {"推仓": dict(queue=3 if o.invoice_status == "已开票" else 1),
+             "开票": dict(queue=3, invoice_status="已开票"), "取面单": dict(label_status="已取面单"),
+             "打单": dict(queue=2, label_status="已打印"), "发货": dict(queue=4),
+             "确认揽收": dict(queue=5)}[action]
+    return dict(**patch, failure="")
+
+
+def plan(db, kind, key, action, command):
+    model = {"campaign": Campaign, "order": Order, "daily": Campaign,
+             "ticket": Ticket, "inventory": Position}[kind]
+    row = locked(db, model, key)
+    value = command.get("value", "")
+    subject = f"{kind} #{key}"
+    fields = []
+    if kind == "campaign":
+        subject = row.name
+        patch = campaign_patch(row, action, value)
+        fields = ["paused"]
+    elif kind == "order":
+        subject = row.number
+        patch = order_patch(db, row, action, value, command.get("retry", False))
+        fields = ["queue", "warehouse_id", "label_status", "invoice_status", "failure", "address_missing"]
+    elif kind == "daily":
+        day = date.fromisoformat(command["date"])
+        subject = row.name + " " + command["date"]
+        row = db.scalar(scoped(Daily).filter_by(campaign_id=key, date=day).with_for_update())
+        patch = command["metrics"]
+        if not row:
+            return Daily(**scope(), campaign_id=key, date=day), subject, {}, patch
+    else:
+        patch = command
+    before = {f: getattr(row, f) for f in set(fields).union(patch)}
+    before = {k: str(v) if isinstance(v, Decimal) else v for k, v in before.items()}
+    if "targeting" in patch:
+        # The first edit must compare against the same listing defaults as the workspace.
+        defaults = {"restock": 0, "name": locked(db, Sku, row.sku_id).name}
+        source = db.scalar(scoped(Order).filter_by(sku_id=row.sku_id).where(Order.number.is_not(None))
+                           .order_by(Order.id).limit(1))
+        if source:
+            defaults["price"] = int(source.price * 100)
+        before["targeting"] = {**defaults, **before["targeting"]}
+        patch["targeting"] = {**defaults, **patch["targeting"]}
+    if kind == "campaign":
+        require(any(before[k] != v for k, v in patch.items()), "配置未变化，请修改后提交")
+    return row, subject, before, {**before, **patch}

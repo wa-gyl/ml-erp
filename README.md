@@ -10,7 +10,7 @@ make migrate
 
 访问 [首页](http://localhost:8080/) 和 [健康检查](http://localhost:8080/healthz)。正常时返回 HTTP 200 和 status、version、db 三个字段。健康检查执行 SELECT 1，不依赖表迁移。直接执行 docker compose up 也可启动服务，首次仍需另行迁移。
 
-仅在开发演示库运行 `make seed` 导入本地样本。默认仍用浏览器演示模式。点顶栏「切换本地 API」并使用下方单 owner 配置登录，可查看数据库规则洞察。详见 [后端第一阶段](docs/backend-m1.md)、[OpenAPI](http://localhost:8080/docs) 和 [UI v6](docs/UI-v6.md)。
+仅在开发演示库运行 `make seed` 导入本地样本。默认仍用浏览器演示模式。点顶栏「切换本地 API」并使用下方单 owner 配置登录，即可在今日行动台、广告流量和订单履约使用数据库事实与规则洞察，并在审批中心处理变更。详见 [后端第二阶段](docs/backend-m2.md)、 [后端第一阶段](docs/backend-m1.md)、[OpenAPI](http://localhost:8080/docs) 和 [UI v6](docs/UI-v6.md)。
 
 ## 验证与停止
 
@@ -43,7 +43,7 @@ make migrate
 
 首次启动并迁移后，在交互终端运行 `docker compose exec api python -m app.auth`，输入 12 至 256 字符的 owner 密码。把生成的三行替换到本地 .env 对应变量，运行 `docker compose up -d --wait api`。不提供默认密码。请单独备份 ML_TOKEN_KEY，已有凭证时不可直接换密钥。未配置 ML 参数不影响 SKU 接口。
 
-所有业务请求使用 Authorization Bearer，登录令牌一小时过期。写入和发起授权须由 owner 在确认后显式附加 X-Owner-Approve: true。该确认只代表当前单用户批准，无独立审批人。不得传入 tenant_id、store_id。
+运营接口 /api/v1/ops 支持同源 owner 会话或 Bearer JWT，所有写入必须创建审批单再单独批准。其余原有接口按各自契约使用 Bearer JWT 和 X-Owner-Approve 头。登录令牌一小时过期。该确认只代表当前单用户批准，无独立审批人。不得传入 tenant_id、store_id。
 
 | 方法 | 路径 | 用途 |
 |---|---|---|

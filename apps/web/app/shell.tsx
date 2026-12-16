@@ -7,7 +7,7 @@ import { mainMenu, queues, groups, systemMenu } from "@/lib/bi-nav"
 import { Order, orderList } from "@/lib/operations"
 import { useLocal } from "@/lib/local"
 import { hint } from "@/lib/demo"
-import { LocalOperations } from "@/components/local-operations"
+import { LocalOperations, useOperations } from "@/components/local-operations"
 import { ToolFrame } from "./tool-frame"
 
 import "./bi.css"
@@ -19,11 +19,25 @@ function showHint({ target }: React.SyntheticEvent) {
 }
 
 export default function Shell({ children }: { children: React.ReactNode }) {
+  const [apiMode, setApiMode] = useLocal("backend-m2", false)
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
+  if (!ready) return <main className="desk">正在读取工作模式…</main>
+  const view = <Frame enter={() => setApiMode(true)}>{children}</Frame>
+  if (!apiMode) return view
+  return <LocalOperations exit={() => {
+    void fetch("/api/v1/settings/session", { method: "DELETE" })
+    setApiMode(false)
+  }}>{view}</LocalOperations>
+}
+
+function Frame({children, enter}: {children: React.ReactNode; enter: () => void}) {
   const path = usePathname()
-  const [apiMode, setApiMode] = useState(false)
+  const api = useOperations()
+  const live = ["/", "/bi/ads", "/approvals"].includes(path) || path.startsWith("/orders")
   const settings = path.startsWith("/settings")
   const [changes] = useLocal<Record<string, Partial<Order>>>("v6.orders", {})
-  const items = orderList(changes)
+  const items = api?.jobs ?? orderList(changes)
   const [pinned] = useLocal<string[]>("bi.pinned", [])
   const group = Object.keys(groups).find((name) => groups[name].some(([, to]) => to === path)) || ""
   const [expanded, expand] = useState(group)
@@ -38,9 +52,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     ) : (
       children
     )
-  if (apiMode) return <LocalOperations exit={() => setApiMode(false)} />
   return (
-    <div className="biShell" onPointerOverCapture={showHint} onFocusCapture={showHint}>
+    <div className="biShell" onPointerOverCapture={api ? undefined : showHint} onFocusCapture={api ? undefined : showHint}>
       <header className="biTop">
         <div className="biLogo">
           <svg width="30" height="28" viewBox="0 0 30 28" aria-hidden>
@@ -49,8 +62,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </svg>
           ML ERP <span>BI</span>
         </div>
-        <button className="demoTag" onClick={() => setApiMode(true)}>演示数据·本地模拟　切换本地 API</button>
-        <span className="demoHint">{hint}</span>
+        {api ? <>
+          <button className="demoTag" onClick={api.exit}>{live ? "本地 API" : "当前页演示"} · 返回演示模式</button>
+          <Link style={{marginLeft:12}} href="/approvals">待审批 {api.approvals.filter(a => a.status === "pending").length}</Link>
+          <span className="demoHint">仅本地 · 不提交平台</span>
+        </> : <><button className="demoTag" onClick={enter}>演示数据·本地模拟　切换本地 API</button>
+        <span className="demoHint">{hint}</span></>}
         <div className="biStretch" />
         <label>
           <Globe2 size={15} />

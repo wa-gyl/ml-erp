@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Date, ForeignKey, Integer, Numeric, Text
+from sqlalchemy import BigInteger, DateTime, Boolean, Date, ForeignKey, Integer, Numeric, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import mapped_column as col
 
@@ -84,3 +84,18 @@ class Audit(Row, Base):
     action = col(Text, nullable=False)
     subject = col(Text, nullable=False)
     changes = col(JSONB, nullable=False)
+
+
+class OperationApproval(Row, Base):
+    __tablename__ = "operation_approval"
+    kind = col(Text, nullable=False)
+    key = col(BigInteger, nullable=False)
+    subject = col(Text, nullable=False)
+    action = col(Text, nullable=False)
+    command = col(JSONB, nullable=False)
+    before = col(JSONB, nullable=False)
+    after = col(JSONB, nullable=False)
+    status = col(Text, nullable=False)
+    requested_by = col(Text, nullable=False)
+    decided_by = col(Text)
+    decided_at = col(DateTime(timezone=True))

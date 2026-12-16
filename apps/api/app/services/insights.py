@@ -15,6 +15,7 @@ from app.scope import scope, scoped
 
 BRT = timezone(timedelta(hours=-3))
 TARGET = 15
+URGENT_MINUTES = 120
 NEXT = ("分仓", "开票", "发货", "取面单", "确认揽收", "查看详情", "恢复待分配", "推仓")
 
 
@@ -102,7 +103,7 @@ def fulfillment(o, position, now):
     for code, message, evidence, button in blocks:
         yield finding("订单", o.number, code, -minutes, message, [evidence], [button],
                       "解除履约卡点", "critical")
-    if minutes <= 120:
+    if minutes <= URGENT_MINUTES:
         action = "打单" if o.queue == 3 and o.label_status else NEXT[o.queue]
         yield finding("订单", o.number, "ORDER_EXPIRING_OR_OVERDUE", -minutes,
                       "已超时" if minutes <= 0 else "即将超时", [("剩余分钟", minutes, 120)],
@@ -138,8 +139,8 @@ def evaluate(db, start, end, now):
         yield from fulfillment(order, positions.get((order.sku_id, order.warehouse_id)), now)
 
 
-def current(db, days=30, end=None):
-    now = datetime.now(BRT)
+def current(db, days=30, end=None, now=None):
+    now = now or datetime.now(BRT)
     end = end or now.date()
     facts = evaluate(db, end - timedelta(days=days - 1), end, now)
     return sorted(facts, key=lambda x: (x.objectType, -x.priority))
@@ -150,3 +151,24 @@ def refresh(db):
     rows = current(db)
     db.execute(delete(Insight).filter_by(**scope()))
     db.add_all(Insight(**scope(), key=r.id, snapshot=r.model_dump()) for r in rows)
+
+
+def ad_summary(rows, findings, days, high_only=False):
+    if not rows:
+        return "所选周期暂无广告日报，请检查日期范围。"
+    sales = sum(r["sales"] for r in rows)
+    spend = sum(r["spend"] for r in rows)
+    overall = "暂无广告销售额，ACOS 无法计算"
+    if sales:
+        rate = Decimal(spend) * 100 / sales
+        state = "整体超目标" if rate > TARGET else "整体达标"
+        compare = "高于" if rate > TARGET else "低于" if rate < TARGET else "等于"
+        overall = f"{state}，ACOS {rate:.2f}% {compare}目标 {TARGET}%"
+    high = {f.object: f.priority for f in findings if f.reasonCode in ("SPEND_NO_ORDER", "ACOS_OVER_TARGET")}
+    issues = {f.object for f in findings if f.objectType == "活动" and f.severity != "info"}
+    count = len(high) if high_only else len(issues)
+    if not count:
+        return overall + ("，没有高花费低产出活动。" if high_only else "，没有在投活动需要处理。")
+    problem = "超目标或花费无单" if count == len(high) else "需要检查"
+    extra = sum(high.values()) * 30 / days / 100
+    return f"{overall}。{count} 条在投活动{problem}，预计每 30 天超目标花费 R$ {extra:,.2f}。"

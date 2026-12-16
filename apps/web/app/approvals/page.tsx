@@ -1,4 +1,7 @@
 "use client"
+import { useOperations } from "@/components/local-operations"
+import { brt } from "@/lib/demo"
+import { queueNames } from "@/lib/operations"
 import { useEffect, useState } from "react"
 import { ArrowRight, Check, History, ClipboardCheck, TrendingUp, TrendingDown, X } from "lucide-react"
 import { Audit, decide, historyLog, readMock } from "@/lib/adapter"
@@ -11,7 +14,7 @@ const proposals = readMock("approvals").map((a) => {
   return { ...a, product, price: quote(product).price }
 })
 
-export default function Approvals() {
+function DemoApprovals() {
   const [log, update] = useState<Audit[]>([])
   const [history, show] = useState(false)
   const [note, setNote] = useState("")
@@ -104,4 +107,56 @@ export default function Approvals() {
       {!visible.length && <Empty label={history ? "暂无审批记录" : "暂无待审批申请"} />}
     </Page>
   )
+}
+
+const fields: Record<string,string> = {
+  queue:"履约步骤", warehouse_id:"仓库编号", label_status:"面单", invoice_status:"发票", failure:"异常",
+  address_missing:"地址缺失", street:"街道", task:"推仓任务", paused:"暂停", bid:"竞价 R$", budget:"预算 R$",
+  name:"标题", negative:"否词", restock:"补货量", price:"售价 R$", photo:"主图", available:"可用库存", transit:"在途", state:"状态",
+}
+function display(key: string, value: unknown) {
+  if (value == null || value === "") return "无"
+  if (key === "queue") return queueNames[Number(value)]
+  if (key === "price") return (Number(value) / 100).toFixed(2)
+  if (typeof value === "boolean") return value ? "是" : "否"
+  return String(value)
+}
+function flatten(row: Record<string,unknown>) {
+  const { targeting, ...rest } = row
+  return {...rest, ...(targeting as Record<string,unknown>)}
+}
+
+export default function Approvals() {
+  const api = useOperations()
+  const [error, warn] = useState("")
+  const [busy, set] = useState(false)
+  if (!api) return <DemoApprovals />
+  async function decide(id: number, approve: boolean) {
+    if (!api || busy || !window.confirm("确认" + (approve ? "批准" : "拒绝") + "审批单 #" + id + "？")) return
+    set(true)
+    warn(await api.decide(id, approve))
+    set(false)
+  }
+  const status = {pending:"待审批", approved:"已批准", rejected:"已拒绝"}
+  return <main className="desk">
+    <div className="title6"><h1>审批中心</h1><small>店铺操作 · 批准后仅在本地生效</small></div>
+    {error && <p className="red6" role="alert">{error}</p>}
+    {!api.approvals.length && <p className="cap6">暂无审批记录</p>}
+    {api.approvals.map(a => {
+      const before = flatten(a.before), after = flatten(a.after)
+      return <section className="box6 cap6" key={a.id}>
+        <div className="row6">
+          <small>#{a.id}</small><b>{a.subject} · {a.action}</b>
+          <span className="pill6">{status[a.status]}</span>
+          <small>{a.requested_by} 提交于 {brt(Date.parse(a.created_at))}</small>
+          {a.status === "pending" ? <div className="push6 row6">
+            <button className="btn6 blue6" disabled={busy} onClick={() => decide(a.id,true)}>批准</button>
+            <button className="btn6" disabled={busy} onClick={() => decide(a.id,false)}>拒绝</button>
+          </div> : <small className="push6">{a.decided_by} 处理于 {brt(Date.parse(a.decided_at))}</small>}
+        </div>
+        {Object.keys(after).filter(k => before[k] !== after[k]).map(k =>
+          <p className="cap6" key={k}>{fields[k] ?? k}　{display(k,before[k])} → <b>{display(k,after[k])}</b></p>)}
+      </section>
+    })}
+  </main>
 }

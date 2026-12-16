@@ -1,3 +1,4 @@
+import { useOperations } from "@/components/local-operations"
 import type { Insight } from "@/lib/insights/rules"
 import Image from "next/image"
 import { useState } from "react"
@@ -44,8 +45,9 @@ export default function ActionPanel({
   days: Daily[]
   stock: { available: number }
   close: () => void
-  commit: (entry: Change) => void
+  commit: (entry: Change) => Promise<string>
 }) {
+  const api = useOperations()
   const [action, pick] = useState<Action>(suggestion)
   const [input, edit] = useState<string>(),
     [confirm, ask] = useState(false),
@@ -79,7 +81,7 @@ export default function ActionPanel({
         : true
   const spend = s.spend * (+encoded / c.bid)
   const impact =
-    action === "调竞价"
+    !days.length ? unavailable : action === "调竞价"
       ? "假设点击和销售额不变、CPC 与竞价同比例变化，ACOS " +
         pct(s.acos) +
         " → " +
@@ -109,7 +111,7 @@ export default function ActionPanel({
     ask(false)
     note("")
   }
-  function execute() {
+  async function execute() {
     const before =
       action === "暂停"
         ? "在投"
@@ -132,7 +134,8 @@ export default function ActionPanel({
             : action === "补货"
               ? c.restock + Number(encoded) + " 件"
               : describe(action, encoded)
-    commit({ sku: c.sku, action, value: encoded, time: Date.now(), before, after })
+    const error = await commit({ sku: c.sku, action, value: encoded, time: Date.now(), before, after })
+    if (api) { note(error); ask(false); return }
     select(suggestion)
     note("已模拟执行" + action + "，已生成 24 / 48 小时复盘任务")
   }
@@ -140,7 +143,7 @@ export default function ActionPanel({
     <Drawer title="广告优化 · 操作与复盘" close={close}>
       <div className="sheetBody">
         <div className="row6">
-          <Image width={50} height={50} src={"/products/" + c.photo + ".jpg"} alt={c.name} />
+          {c.photo != null && <Image width={50} height={50} src={"/products/" + c.photo + ".jpg"} alt={c.name} />}
           <div>
             <b>{c.name}</b>
             <small>
@@ -209,7 +212,7 @@ export default function ActionPanel({
           </details>
         )}
         {notice && (
-          <div role="status" className="green6">
+          <div role="status" className={api ? "red6" : "green6"}>
             {notice}
           </div>
         )}
@@ -217,7 +220,7 @@ export default function ActionPanel({
           <>
             {action === "改主图" ? (
               <div className="row6">
-                {Array.from(new Set(readMock("products").map((p) => p.photo))).map((photo) => (
+                {(api ? [0,1,3,6,8,9,13,14] : Array.from(new Set(readMock("products").map((p) => p.photo)))).map((photo) => (
                   <button
                     aria-label={"商品图 " + photo}
                     key={photo}
@@ -249,20 +252,20 @@ export default function ActionPanel({
         )}
         <div className="notice6">
           <b>
-            {confirm ? "确认执行" : "预估影响"} · {action} {valid && describe(action, encoded)}
+            {confirm ? (api ? "提交审批" : "确认执行") : "预估影响"} · {action} {valid && describe(action, encoded)}
           </b>
           <br />
           {valid ? impact : "请输入有效且不同于原配置的新值"}
         </div>
         <div className="row6">
-          <small>{hint}</small>
+          <small>{api ? "批准后仅在本地生效" : hint}</small>
           {confirm ? (
             <>
               <button className="btn6 push6" onClick={() => ask(false)}>
                 返回修改
               </button>
               <button className="btn6 blue6" onClick={execute}>
-                确认执行
+                {api ? "提交审批" : "确认执行"}
               </button>
             </>
           ) : (

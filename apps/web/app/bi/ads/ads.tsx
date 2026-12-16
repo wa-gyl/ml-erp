@@ -1,11 +1,12 @@
 "use client"
+import { useOperations } from "@/components/local-operations"
 import { useState } from "react"
 import { ChartNoAxesCombined, Clock3 } from "lucide-react"
 import { Spark } from "@/components/bi/chart"
 import { useLocal } from "@/lib/local"
 import {
   Change,
-  configs,
+  Daily,
   reports,
   stats,
   display,
@@ -21,7 +22,7 @@ import { defaultRules, stockHealth } from "@/lib/stock-health"
 import { brt } from "@/lib/demo"
 import { day, dateAt } from "@/lib/bi"
 import { RuleNote } from "@/components/rule-note"
-import { adConclusion } from "@/lib/insights/rules"
+import { adConclusion, byPriority, Insight } from "@/lib/insights/rules"
 import ActionPanel from "./actions"
 import "./ads.css"
 
@@ -113,7 +114,9 @@ const main = ["spend", "sales", "acos", "roas"] as const
 const shift = (date: string, n: number) => new Date(Date.parse(date) + n * day).toISOString().slice(0, 10)
 export default function Ads({ risk }: { risk: boolean }) {
   const [stored, save] = useLocal<Change[]>("v6.ads", [])
-  const log = stored.map((x) => ({
+  const api = useOperations()
+  const [notice, notify] = useState("")
+  const log = api?.history ?? stored.map((x) => ({
     ...x,
     action: (String(x.action) === "改价"
       ? "改售价"
@@ -125,26 +128,41 @@ export default function Ads({ risk }: { risk: boolean }) {
   const [dim, group] = useState(0),
     [selected, select] = useState("")
   const today = dateAt()
-  const [{ length, end, preset }, range] = useState({ length: 30, end: today, preset: 30 })
+  const [period, setPeriod] = useState({ length: 30, end: today, preset: 30 })
+  const { length, end, preset } = api?.period ?? period
+  const range = api?.range ?? setPeriod
   const [custom, setCustom] = useState(false)
   const start = shift(end, 1 - length)
-  const rows = reports(length, end)
-  const now = stats(rows),
-    prev = stats(reports(length, shift(start, -1)))
-  const daily = Array.from({ length }, (_, i) => {
-    const slice = rows.slice(i * configs.length, (i + 1) * configs.length)
-    return { date: slice[0].date, ...stats(slice) }
-  })
-  const health = stockHealth(rules)
-  const objects = analyzeAds(rows, health, log)
+  const rows = api ? api.rows.filter(r => r.date >= start) : reports(length, end)
+  const previous = api ? api.rows.filter(r => r.date < start) : reports(length, shift(start, -1))
+  const now = stats(rows), prev = stats(previous)
+  const groupByDay = new Map<string, Daily[]>()
+  for (const row of rows) {
+    if (!groupByDay.has(row.date)) groupByDay.set(row.date, [])
+    groupByDay.get(row.date)!.push(row)
+  }
+  const daily = Array.from(groupByDay, ([date, slice]) => ({date, ...stats(slice)}))
+  const objects = api ? api.configs.map(c => {
+    const days = api.rows.filter(r => r.date >= start && r.dbId === c.dbId)
+    const s = stats(days)
+    const findings = api.findings.filter(f => f.objectType === "活动" && f.object === c.campaign) as Insight<Change["action"]>[]
+    const issue = findings.find(f => f.severity !== "info")
+    const highCost = issue?.reasonCode === "SPEND_NO_ORDER" || issue?.reasonCode === "ACOS_OVER_TARGET"
+    const priority = issue?.priority ?? 0
+    const available = api.stock.filter(p => p.sku === c.sku).reduce((n,p) => n+p.available, 0)
+    const suggestion: Change["action"] = c.paused ? "恢复" : issue?.suggestedAction[0].action ?? "调竞价"
+    return {item:{...c, history:api.history.filter(h => h.dbId === c.dbId)}, days, s, stock:{available},
+      findings, issue, highCost, priority, projected:highCost ? priority : 0, spend:s.spend, sales:s.sales, suggestion}
+  }).sort(byPriority) : analyzeAds(rows, stockHealth(rules), log)
   const issues = objects.filter((o) => (risk ? o.highCost : o.issue))
-  const picked = objects.find((o) => o.item.sku === selected)
+  const picked = objects.find((o) => o.item.campaign === selected)
   function metric(k: keyof typeof now) {
     const v = now[k],
       p = prev[k]
-    const diff = p && v !== null ? (v - p) / p : null
+    const complete = !api || previous.length === length * api.configs.length
+    const diff = complete && p && v !== null ? (v - p) / p : null
     return (
-      <div key={k} title={"上期 " + display(prev, k)}>
+      <div key={k} title={"上期 " + (complete ? display(prev, k) : unavailable)}>
         <small>{labels[k]}</small>
         <b>{display(now, k)}</b>
         <small>较上期 {diff === null ? unavailable : (diff > 0 ? "+" : "") + pct(diff)}</small>
@@ -152,7 +170,7 @@ export default function Ads({ risk }: { risk: boolean }) {
     )
   }
   const button = (o: (typeof objects)[number]) => (
-    <button className="btn6" onClick={() => select(o.item.sku)}>
+    <button className="btn6" onClick={() => select(o.item.campaign)}>
       {o.item.paused ? "复盘/恢复" : (o.issue?.suggestedAction[0].button ?? "查看详情")}
     </button>
   )
@@ -190,8 +208,8 @@ export default function Ads({ risk }: { risk: boolean }) {
             const data = new FormData(e.currentTarget),
               from = String(data.get("from")),
               to = String(data.get("to"))
-            if (from > to) {
-              e.currentTarget.querySelectorAll("input")[1].setCustomValidity("结束日期不能早于开始日期")
+            if (from > to || (api && (Date.parse(to) - Date.parse(from)) / day >= 366)) {
+              e.currentTarget.querySelectorAll("input")[1].setCustomValidity(from > to ? "结束日期不能早于开始日期" : "每次最多查询 366 天")
               e.currentTarget.reportValidity()
               return
             }
@@ -205,9 +223,11 @@ export default function Ads({ risk }: { risk: boolean }) {
           <button className="btn6 blue6">应用</button>
         </form>
       )}
+      {notice && <a className="notice6" href="/approvals">{notice} · 前往审批中心 →</a>}
+      {api && daily.length < length && <p className="cap6">所选周期有缺失，仅汇总已入库的 {daily.length} 天。</p>}
       <section className="box6">
-        <RuleNote text={adConclusion(objects, length, risk)} items={issues.flatMap((o) => o.findings)} />{" "}
-        <div className="adStats">{main.map(metric)}</div>
+        <RuleNote text={api ? (risk ? api.highConclusion : api.adConclusion) : adConclusion(objects, length, risk)} items={issues.flatMap((o) => o.findings)} />{" "}
+        {rows.length > 0 && <div className="adStats">{main.map(metric)}</div>}
         <details>
           <summary>更多指标</summary>
           <div className="adStats">{keys.filter((k) => !main.some((m) => m === k)).map(metric)}</div>
@@ -219,14 +239,14 @@ export default function Ads({ risk }: { risk: boolean }) {
           <small>{risk ? "高花费低产出 · " : ""}按超目标花费排序</small>
         </h2>
         {issues.slice(0, 5).map((o) => (
-          <div className="issueAd" key={o.item.sku}>
-            <button onClick={() => select(o.item.sku)}>{o.item.campaign}</button>
+          <div className="issueAd" key={o.item.campaign}>
+            <button onClick={() => select(o.item.campaign)}>{o.item.campaign}</button>
             <span className="orange6">{o.issue?.message}</span>
             <span className="dim6">花费 R$ {money(o.s.spend)}</span>
             {button(o)}
           </div>
         ))}
-        {!issues.length && <p className="cap6">今天没有需要处理的</p>}
+        {!issues.length && <p className="cap6">{rows.length ? "今天没有需要处理的" : "所选周期暂无数据"}</p>}
         <details>
           <summary>查看全部优化对象</summary>
           <div className="row6 cap6">
@@ -254,13 +274,13 @@ export default function Ads({ risk }: { risk: boolean }) {
                   .map((o) => {
                     const c = o.item
                     return (
-                      <tr key={c.sku} onClick={() => select(c.sku)}>
+                      <tr key={c.campaign} onClick={() => select(c.campaign)}>
                         <td>{[c.campaign, c.group, c.sku, c.term][dim]}</td>
                         <td>{money(o.s.spend)}</td>
                         <td>{o.s.orders}</td>
                         <td>{pct(o.s.acos)}</td>
                         <td>
-                          {length === 1 ? (
+                          {o.days.length < 2 ? (
                             <small>单日无趋势</small>
                           ) : (
                             <Spark points={o.days.map((d) => d.spend)} />
@@ -278,7 +298,7 @@ export default function Ads({ risk }: { risk: boolean }) {
       <section className="box6">
         <details>
           <summary>看逐日明细</summary>
-          <Trend points={daily} />
+          {daily.length > 0 && <Trend points={daily} />}
           <table className="nums6 adDaily">
             <thead>
               <tr>
@@ -318,7 +338,7 @@ export default function Ads({ risk }: { risk: boolean }) {
                   [24, 48].map((h) => (
                     <tr key={a.time + "-" + h}>
                       <td>
-                        <button className="link6" onClick={() => select(a.sku)}>
+                        <button className="link6" onClick={() => select(objects.find(o => o.item.sku === a.sku)?.item.campaign ?? "")}>
                           {a.sku} · {a.action}
                         </button>
                       </td>
@@ -341,7 +361,16 @@ export default function Ads({ risk }: { risk: boolean }) {
           key={String(picked.item.paused)}
           {...picked}
           close={() => select("")}
-          commit={(entry) => save([entry, ...log])}
+          commit={async (entry) => {
+            if (!api) { save([entry, ...log]); return "" }
+            const key = api.configs.find(c => c.campaign === picked.item.campaign)!.dbId
+            const error = await api.submit("campaign", key, entry.action, entry.value)
+            if (!error) {
+              select("")
+              notify(picked.item.campaign + " · " + entry.action + " 已提交，批准后生效")
+            }
+            return error
+          }}
         />
       )}
     </main>

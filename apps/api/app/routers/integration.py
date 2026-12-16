@@ -30,7 +30,7 @@ def approval(actor=Depends(user), x_owner_approve: bool = Header(False)):
 def start(data: Login, response: Response, request: Request):
     response.set_cookie("integration_owner", login(data)["access_token"], httponly=True,
                         secure=request.url.scheme == "https", samesite="strict",
-                        path="/api/v1/settings", max_age=3600)
+                        path="/api/v1", max_age=3600)
     return {"actor": "owner"}
 
 
@@ -80,3 +80,10 @@ def test_connection(key: Key, simulation: Simulation, db: DB, actor=Depends(appr
 @router.post("/integrations/ml/oauth")
 def authorize(db: DB, actor=Depends(approval)):
     return verify(db, "ml", actor, oauth=True)
+
+
+@router.delete("/session")
+def end_session(response: Response):
+    for path in ("/api/v1", "/api/v1/settings"):
+        response.delete_cookie("integration_owner", path=path)
+    return {"active": False}

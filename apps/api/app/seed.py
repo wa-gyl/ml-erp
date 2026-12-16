@@ -32,9 +32,10 @@ def seed(db, directory):
 
     now = datetime.now(BRT)
     insert(Store, name="HLSBRASIL", site="MLB", currency="BRL")
-    skus = {}
+    skus, photos = {}, {}
     for item in read("products"):
         code = item["sku"]
+        photos[code] = item["photo"]
         existing = db.scalar(scoped(Sku).filter_by(sku_code=code))
         skus[code] = existing.id if existing else insert(Sku, sku_code=code, name=item["name"])
 
@@ -73,7 +74,7 @@ def seed(db, directory):
         sku, name, group, keyword, term, rating, budget, bid, imp, clicks, cost, orders, organic, visits, paused = data
         cid = insert(Campaign, name=name, sku_id=skus[sku], paused=paused,
                      budget=Decimal(budget)/100, bid=Decimal(bid)/100,
-                     targeting=dict(group=group, keyword=keyword, term=term, rating=str(rating)))
+                     targeting=dict(photo=photos[sku], group=group, keyword=keyword, term=term, rating=str(rating)))
         for offset in range(60):
             date = now.date() - timedelta(days=offset)
             serial = date.toordinal() - 719163
