@@ -1,0 +1,86 @@
+from sqlalchemy import Boolean, Date, ForeignKey, Integer, Numeric, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import mapped_column as col
+
+from app.db import Base
+from app.models.inventory import Row, unique
+
+
+class Store(Row, Base):
+    __tablename__ = "store"
+    name = col(Text, nullable=False)
+    site = col(Text, nullable=False)
+    currency = col(Text, nullable=False)
+    __table_args__ = (unique(),)
+
+
+class Campaign(Row, Base):
+    __tablename__ = "ad_campaign"
+    sku_id = col(ForeignKey("sku.id"), nullable=False)
+    name = col(Text, nullable=False)
+    paused = col(Boolean, nullable=False)
+    bid = col(Numeric(12, 2), nullable=False)
+    budget = col(Numeric(12, 2), nullable=False)
+    targeting = col(JSONB, nullable=False)
+    __table_args__ = (unique("name"),)
+
+
+class Daily(Row, Base):
+    __tablename__ = "ad_daily"
+    campaign_id = col(ForeignKey("ad_campaign.id"), nullable=False)
+    date = col(Date, nullable=False)
+    impressions = col(Integer, nullable=False)
+    clicks = col(Integer, nullable=False)
+    orders = col(Integer, nullable=False)
+    units = col(Integer, nullable=False)
+    organic = col(Integer, nullable=False)
+    visits = col(Integer, nullable=False)
+    spend = col(Numeric(12, 2), nullable=False)
+    sales = col(Numeric(12, 2), nullable=False)
+    total = col(Numeric(12, 2), nullable=False)
+    budget = col(Numeric(12, 2), nullable=False)
+    __table_args__ = (unique("campaign_id", "date"),)
+
+
+class Position(Row, Base):
+    """Normalized current stock. Warehouse sync snapshots stay immutable."""
+    __tablename__ = "stock_position"
+    sku_id = col(ForeignKey("sku.id"), nullable=False)
+    warehouse_id = col(ForeignKey("warehouse.id"), nullable=False)
+    available = col(Integer, nullable=False)
+    transit = col(Integer, nullable=False)
+    safety = col(Integer, nullable=False)
+    mapped = col(Boolean, nullable=False)
+    __table_args__ = (unique("sku_id", "warehouse_id"),)
+
+
+class Step(Row, Base):
+    __tablename__ = "fulfillment_step"
+    order_id = col(ForeignKey("orders.id"), nullable=False)
+    queue = col(Integer, nullable=False)
+    action = col(Text, nullable=False)
+    failed = col(Boolean, nullable=False)
+
+
+class Ticket(Row, Base):
+    __tablename__ = "support_ticket"
+    order_id = col(ForeignKey("orders.id"), nullable=False)
+    state = col(Text, nullable=False)
+    category = col(Text, nullable=False)
+    message = col(Text, nullable=False)
+    translation = col(Text, nullable=False)
+
+
+class Insight(Row, Base):
+    __tablename__ = "insight"
+    key = col(Text, nullable=False)
+    snapshot = col(JSONB, nullable=False)
+    __table_args__ = (unique("key"),)
+
+
+class Audit(Row, Base):
+    __tablename__ = "audit_log"
+    actor = col(Text, nullable=False)
+    action = col(Text, nullable=False)
+    subject = col(Text, nullable=False)
+    changes = col(JSONB, nullable=False)

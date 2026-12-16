@@ -1,0 +1,3400 @@
+{
+  "components": {
+    "schemas": {
+      "AuditView": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "changes": {
+            "additionalProperties": true,
+            "title": "Changes",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "actor",
+          "action",
+          "subject",
+          "changes",
+          "created_at"
+        ],
+        "title": "AuditView",
+        "type": "object"
+      },
+      "Balance": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Available",
+            "type": "integer"
+          },
+          "transit": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Transit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available",
+          "transit"
+        ],
+        "title": "Balance",
+        "type": "object"
+      },
+      "CampaignView": {
+        "properties": {
+          "bid": {
+            "title": "Bid",
+            "type": "string"
+          },
+          "budget": {
+            "title": "Budget",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "sku_id": {
+            "title": "Sku Id",
+            "type": "integer"
+          },
+          "targeting": {
+            "additionalProperties": true,
+            "title": "Targeting",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "sku_id",
+          "name",
+          "paused",
+          "bid",
+          "budget",
+          "targeting"
+        ],
+        "title": "CampaignView",
+        "type": "object"
+      },
+      "Carton-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "carton_cm": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            ],
+            "title": "Carton Cm",
+            "type": "array"
+          },
+          "package_cm": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            ],
+            "title": "Package Cm",
+            "type": "array"
+          },
+          "units": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Units",
+            "type": "integer"
+          },
+          "usd_per_cbm": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Usd Per Cbm"
+          }
+        },
+        "required": [
+          "package_cm",
+          "carton_cm",
+          "units",
+          "usd_per_cbm"
+        ],
+        "title": "Carton",
+        "type": "object"
+      },
+      "Carton-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "carton_cm": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Carton Cm",
+            "type": "array"
+          },
+          "package_cm": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Package Cm",
+            "type": "array"
+          },
+          "units": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Units",
+            "type": "integer"
+          },
+          "usd_per_cbm": {
+            "title": "Usd Per Cbm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "package_cm",
+          "carton_cm",
+          "units",
+          "usd_per_cbm"
+        ],
+        "title": "Carton",
+        "type": "object"
+      },
+      "Cost": {
+        "additionalProperties": false,
+        "properties": {
+          "carton": {
+            "$ref": "#/components/schemas/Carton-Input"
+          },
+          "purchase_cny": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Purchase Cny"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Weight Kg"
+          }
+        },
+        "required": [
+          "purchase_cny",
+          "weight_kg",
+          "carton"
+        ],
+        "title": "Cost",
+        "type": "object"
+      },
+      "CostRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "carton": {
+            "$ref": "#/components/schemas/Carton-Output"
+          },
+          "effective_from": {
+            "format": "date-time",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "purchase_cny": {
+            "title": "Purchase Cny",
+            "type": "string"
+          },
+          "sku_id": {
+            "title": "Sku Id",
+            "type": "integer"
+          },
+          "weight_kg": {
+            "title": "Weight Kg",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchase_cny",
+          "weight_kg",
+          "carton",
+          "id",
+          "sku_id",
+          "effective_from"
+        ],
+        "title": "CostRecord",
+        "type": "object"
+      },
+      "DailyView": {
+        "additionalProperties": false,
+        "properties": {
+          "budget": {
+            "title": "Budget",
+            "type": "string"
+          },
+          "campaign_id": {
+            "title": "Campaign Id",
+            "type": "integer"
+          },
+          "clicks": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "impressions": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "orders": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Orders",
+            "type": "integer"
+          },
+          "organic": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Organic",
+            "type": "integer"
+          },
+          "sales": {
+            "title": "Sales",
+            "type": "string"
+          },
+          "spend": {
+            "title": "Spend",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          },
+          "units": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Units",
+            "type": "integer"
+          },
+          "visits": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Visits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "impressions",
+          "clicks",
+          "orders",
+          "units",
+          "organic",
+          "visits",
+          "spend",
+          "sales",
+          "total",
+          "budget",
+          "campaign_id",
+          "date"
+        ],
+        "title": "DailyView",
+        "type": "object"
+      },
+      "Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "manual_confirmed": {
+            "default": false,
+            "title": "Manual Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "Decision",
+        "type": "object"
+      },
+      "Evidence": {
+        "properties": {
+          "benchmark": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Benchmark"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field",
+          "value",
+          "benchmark"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
+      "Finding": {
+        "properties": {
+          "estimatedImpact": {
+            "title": "Estimatedimpact",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "object": {
+            "title": "Object",
+            "type": "string"
+          },
+          "objectType": {
+            "enum": [
+              "活动",
+              "SKU",
+              "订单"
+            ],
+            "title": "Objecttype",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "number"
+          },
+          "reasonCode": {
+            "title": "Reasoncode",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "warning",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "suggestedAction": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "title": "Suggestedaction",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "objectType",
+          "object",
+          "reasonCode",
+          "severity",
+          "evidence",
+          "suggestedAction",
+          "estimatedImpact",
+          "priority",
+          "message"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Hold": {
+        "additionalProperties": false,
+        "properties": {
+          "hold": {
+            "title": "Hold",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hold"
+        ],
+        "title": "Hold",
+        "type": "object"
+      },
+      "InventoryView": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mapped": {
+            "title": "Mapped",
+            "type": "boolean"
+          },
+          "safety": {
+            "title": "Safety",
+            "type": "integer"
+          },
+          "sku_id": {
+            "title": "Sku Id",
+            "type": "integer"
+          },
+          "transit": {
+            "title": "Transit",
+            "type": "integer"
+          },
+          "warehouse_id": {
+            "title": "Warehouse Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "warehouse_id",
+          "sku_id",
+          "available",
+          "transit",
+          "safety",
+          "mapped"
+        ],
+        "title": "InventoryView",
+        "type": "object"
+      },
+      "Invoice": {
+        "additionalProperties": false,
+        "properties": {
+          "api_token": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Token"
+          },
+          "base_url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "certificate": {
+            "anyOf": [
+              {
+                "maxLength": 1400000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certificate"
+          },
+          "cnpj": {
+            "pattern": "^[0-9]{14}$",
+            "title": "Cnpj",
+            "type": "string"
+          },
+          "first_number": {
+            "maximum": 999999999.0,
+            "minimum": 1.0,
+            "title": "First Number",
+            "type": "integer"
+          },
+          "ie": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Ie",
+            "type": "string"
+          },
+          "key": {
+            "const": "invoice",
+            "title": "Key",
+            "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "provider": {
+            "enum": [
+              "focus_nfe",
+              "nuvem_fiscal",
+              "tecnospeed",
+              "plugnotas",
+              "custom"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "regime": {
+            "enum": [
+              "Simples Nacional",
+              "MEI",
+              "Regime Normal"
+            ],
+            "title": "Regime",
+            "type": "string"
+          },
+          "series": {
+            "pattern": "^[0-9]{1,3}$",
+            "title": "Series",
+            "type": "string"
+          },
+          "tax": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Tax",
+            "type": "string"
+          },
+          "uf": {
+            "pattern": "^[A-Z]{2}$",
+            "title": "Uf",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "provider",
+          "base_url",
+          "cnpj",
+          "ie",
+          "uf",
+          "regime",
+          "tax",
+          "series",
+          "first_number"
+        ],
+        "title": "Invoice",
+        "type": "object"
+      },
+      "Login": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "Login",
+        "type": "object"
+      },
+      "Metrics": {
+        "additionalProperties": false,
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Budget"
+          },
+          "clicks": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "impressions": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "orders": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Orders",
+            "type": "integer"
+          },
+          "organic": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Organic",
+            "type": "integer"
+          },
+          "sales": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Sales"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Spend"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Total"
+          },
+          "units": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Units",
+            "type": "integer"
+          },
+          "visits": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Visits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "impressions",
+          "clicks",
+          "orders",
+          "units",
+          "organic",
+          "visits",
+          "spend",
+          "sales",
+          "total",
+          "budget"
+        ],
+        "title": "Metrics",
+        "type": "object"
+      },
+      "NewSku": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "sku_code": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Sku Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku_code",
+          "name"
+        ],
+        "title": "NewSku",
+        "type": "object"
+      },
+      "OrderView": {
+        "properties": {
+          "address_missing": {
+            "title": "Address Missing",
+            "type": "boolean"
+          },
+          "allowed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed At"
+          },
+          "buyer": {
+            "title": "Buyer",
+            "type": "string"
+          },
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "deadline": {
+            "format": "date-time",
+            "title": "Deadline",
+            "type": "string"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "invoice_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Status"
+          },
+          "label_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Status"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "integer"
+          },
+          "queue": {
+            "title": "Queue",
+            "type": "integer"
+          },
+          "shipping_service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Service"
+          },
+          "sku_id": {
+            "title": "Sku Id",
+            "type": "integer"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          },
+          "warehouse_id": {
+            "title": "Warehouse Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "sku_id",
+          "warehouse_id",
+          "queue",
+          "deadline",
+          "qty",
+          "price",
+          "buyer",
+          "city",
+          "variant",
+          "shipping_service",
+          "label_status",
+          "invoice_status",
+          "task",
+          "failure",
+          "allowed_at",
+          "address_missing"
+        ],
+        "title": "OrderView",
+        "type": "object"
+      },
+      "Pause": {
+        "additionalProperties": false,
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "Pause",
+        "type": "object"
+      },
+      "Platform": {
+        "additionalProperties": false,
+        "properties": {
+          "app_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "App Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret"
+          },
+          "key": {
+            "const": "ml",
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "app_id"
+        ],
+        "title": "Platform",
+        "type": "object"
+      },
+      "Shop": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "site": {
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "site",
+          "currency"
+        ],
+        "title": "Shop",
+        "type": "object"
+      },
+      "Simulation": {
+        "additionalProperties": false,
+        "properties": {
+          "failure": {
+            "anyOf": [
+              {
+                "enum": [
+                  "timeout",
+                  "denied"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          }
+        },
+        "title": "Simulation",
+        "type": "object"
+      },
+      "StepView": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "integer"
+          },
+          "queue": {
+            "title": "Queue",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "queue",
+          "action",
+          "failed",
+          "created_at"
+        ],
+        "title": "StepView",
+        "type": "object"
+      },
+      "Suggestion": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "button": {
+            "title": "Button",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "button"
+        ],
+        "title": "Suggestion",
+        "type": "object"
+      },
+      "Target": {
+        "additionalProperties": false,
+        "properties": {
+          "acos": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.15",
+            "title": "Acos"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.15",
+            "title": "Margin"
+          }
+        },
+        "title": "Target",
+        "type": "object"
+      },
+      "TicketState": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "待处理",
+              "处理中",
+              "已完成",
+              "超时"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "TicketState",
+        "type": "object"
+      },
+      "TicketView": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "translation": {
+            "title": "Translation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "category",
+          "state",
+          "message",
+          "translation"
+        ],
+        "title": "TicketView",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "Warehouse": {
+        "additionalProperties": false,
+        "properties": {
+          "app_key": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "App Key",
+            "type": "string"
+          },
+          "app_secret": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Secret"
+          },
+          "base_url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "key": {
+            "const": "warehouse",
+            "title": "Key",
+            "type": "string"
+          },
+          "mapping": {
+            "items": {
+              "enum": [
+                "订单头",
+                "收件人",
+                "明细",
+                "面单",
+                "发票",
+                "作业要求"
+              ],
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Mapping",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "API 直推",
+              "文件 outbox"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "code",
+          "base_url",
+          "app_key",
+          "mode",
+          "mapping"
+        ],
+        "title": "Warehouse",
+        "type": "object"
+      },
+      "WarehouseView": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "kind"
+        ],
+        "title": "WarehouseView",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "FastAPI",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/invoice/cancel_invoice": {
+      "post": {
+        "operationId": "invoice_api_invoice_cancel_invoice_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Invoice"
+      }
+    },
+    "/api/invoice/get_invoice_status": {
+      "post": {
+        "operationId": "invoice_api_invoice_get_invoice_status_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Invoice"
+      }
+    },
+    "/api/invoice/issue_invoice": {
+      "post": {
+        "operationId": "invoice_api_invoice_issue_invoice_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Invoice"
+      }
+    },
+    "/api/shipping/cancel_label": {
+      "post": {
+        "operationId": "shipping_api_shipping_cancel_label_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Shipping"
+      }
+    },
+    "/api/shipping/create_label": {
+      "post": {
+        "operationId": "shipping_api_shipping_create_label_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Shipping"
+      }
+    },
+    "/api/shipping/get_label_status": {
+      "post": {
+        "operationId": "shipping_api_shipping_get_label_status_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Shipping"
+      }
+    },
+    "/api/tax/calc_tax": {
+      "post": {
+        "operationId": "tax_api_tax_calc_tax_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Tax"
+      }
+    },
+    "/api/tax/submit_tax_return": {
+      "post": {
+        "operationId": "tax_api_tax_submit_tax_return_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Tax"
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login"
+      }
+    },
+    "/api/v1/inventory": {
+      "get": {
+        "operationId": "overview_api_v1_inventory_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Overview"
+      }
+    },
+    "/api/v1/inventory/sync/{source}": {
+      "post": {
+        "operationId": "sync_api_v1_inventory_sync__source__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "enum": [
+                "platform",
+                "wms"
+              ],
+              "title": "Source",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync"
+      }
+    },
+    "/api/v1/inventory/targets/{target_id}/approve": {
+      "post": {
+        "operationId": "approve_api_v1_inventory_targets__target_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve"
+      }
+    },
+    "/api/v1/ml/authorize": {
+      "post": {
+        "operationId": "authorize_api_v1_ml_authorize_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Authorize"
+      }
+    },
+    "/api/v1/ml/callback": {
+      "get": {
+        "operationId": "callback_api_v1_ml_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "pattern": "^[\\w-]{43}$",
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "ml_state",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Ml State",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Callback"
+      }
+    },
+    "/api/v1/ml/refresh": {
+      "post": {
+        "operationId": "refresh_api_v1_ml_refresh_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Refresh"
+      }
+    },
+    "/api/v1/ml/status": {
+      "get": {
+        "operationId": "status_api_v1_ml_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Status"
+      }
+    },
+    "/api/v1/ops/advisor": {
+      "get": {
+        "operationId": "advisor_api_v1_ops_advisor_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Advisor",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/audit": {
+      "get": {
+        "operationId": "audit_api_v1_ops_audit_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditView"
+                  },
+                  "title": "Response Audit Api V1 Ops Audit Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Audit",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/campaigns": {
+      "get": {
+        "operationId": "campaigns_api_v1_ops_campaigns_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CampaignView"
+                  },
+                  "title": "Response Campaigns Api V1 Ops Campaigns Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Campaigns",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/campaigns/{key}": {
+      "patch": {
+        "operationId": "campaign_state_api_v1_ops_campaigns__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Pause"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Campaign State",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/campaigns/{key}/daily/{day}": {
+      "put": {
+        "operationId": "record_metrics_api_v1_ops_campaigns__key__daily__day__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Metrics"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record Metrics",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/daily": {
+      "get": {
+        "operationId": "daily_api_v1_ops_daily_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DailyView"
+                  },
+                  "title": "Response Daily Api V1 Ops Daily Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Daily",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/insights": {
+      "get": {
+        "description": "日期仅用于广告，订单时限和库存按当前事实重算。",
+        "operationId": "insights_api_v1_ops_insights_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "object_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "活动",
+                    "SKU",
+                    "订单"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Object Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Finding"
+                  },
+                  "title": "Response Insights Api V1 Ops Insights Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Insights",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/inventory": {
+      "get": {
+        "operationId": "inventory_api_v1_ops_inventory_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryView"
+                  },
+                  "title": "Response Inventory Api V1 Ops Inventory Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Inventory",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/inventory/{key}": {
+      "put": {
+        "operationId": "record_balance_api_v1_ops_inventory__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Balance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record Balance",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/orders": {
+      "get": {
+        "operationId": "orders_api_v1_ops_orders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "queue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 7,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Queue"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderView"
+                  },
+                  "title": "Response Orders Api V1 Ops Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Orders",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/orders/{key}/hold": {
+      "patch": {
+        "operationId": "hold_order_api_v1_ops_orders__key__hold_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Hold"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hold Order",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/orders/{order_id}/steps": {
+      "get": {
+        "operationId": "steps_api_v1_ops_orders__order_id__steps_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StepView"
+                  },
+                  "title": "Response Steps Api V1 Ops Orders  Order Id  Steps Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Steps",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/stores": {
+      "get": {
+        "operationId": "stores_api_v1_ops_stores_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Shop"
+                  },
+                  "title": "Response Stores Api V1 Ops Stores Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stores",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/tickets": {
+      "get": {
+        "operationId": "tickets_api_v1_ops_tickets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "order_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TicketView"
+                  },
+                  "title": "Response Tickets Api V1 Ops Tickets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tickets",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/tickets/{key}": {
+      "patch": {
+        "operationId": "ticket_state_api_v1_ops_tickets__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketState"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ticket State",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/warehouses": {
+      "get": {
+        "operationId": "warehouses_api_v1_ops_warehouses_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WarehouseView"
+                  },
+                  "title": "Response Warehouses Api V1 Ops Warehouses Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Warehouses",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/settings/integrations": {
+      "get": {
+        "operationId": "integrations_api_v1_settings_integrations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Integrations"
+      },
+      "put": {
+        "operationId": "configure_api_v1_settings_integrations_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "invoice": "#/components/schemas/Invoice",
+                    "ml": "#/components/schemas/Platform",
+                    "warehouse": "#/components/schemas/Warehouse"
+                  },
+                  "propertyName": "key"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Platform"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Invoice"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Warehouse"
+                  }
+                ],
+                "title": "Form"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Configure"
+      }
+    },
+    "/api/v1/settings/integrations/ml/oauth": {
+      "post": {
+        "operationId": "authorize_api_v1_settings_integrations_ml_oauth_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Authorize"
+      }
+    },
+    "/api/v1/settings/integrations/{key}/test": {
+      "post": {
+        "operationId": "test_connection_api_v1_settings_integrations__key__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ml",
+                "invoice",
+                "warehouse"
+              ],
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Simulation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Test Connection"
+      }
+    },
+    "/api/v1/settings/logs": {
+      "get": {
+        "operationId": "logs_api_v1_settings_logs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logs"
+      }
+    },
+    "/api/v1/settings/ready/{key}": {
+      "get": {
+        "operationId": "ready_api_v1_settings_ready__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ml",
+                "invoice",
+                "warehouse"
+              ],
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ready"
+      }
+    },
+    "/api/v1/settings/session": {
+      "get": {
+        "operationId": "logged_in_api_v1_settings_session_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logged In"
+      },
+      "post": {
+        "operationId": "start_api_v1_settings_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start"
+      }
+    },
+    "/api/v1/skus": {
+      "get": {
+        "operationId": "list_skus_api_v1_skus_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Skus"
+      },
+      "post": {
+        "operationId": "create_sku_api_v1_skus_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSku"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Sku"
+      }
+    },
+    "/api/v1/skus/{sku_id}": {
+      "get": {
+        "operationId": "get_sku_api_v1_skus__sku_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku_id",
+            "required": true,
+            "schema": {
+              "title": "Sku Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Sku"
+      }
+    },
+    "/api/v1/skus/{sku_id}/costs": {
+      "get": {
+        "operationId": "list_costs_api_v1_skus__sku_id__costs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku_id",
+            "required": true,
+            "schema": {
+              "title": "Sku Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CostRecord"
+                  },
+                  "title": "Response List Costs Api V1 Skus  Sku Id  Costs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Costs"
+      },
+      "post": {
+        "operationId": "append_cost_api_v1_skus__sku_id__costs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku_id",
+            "required": true,
+            "schema": {
+              "title": "Sku Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-owner-approve",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "X-Owner-Approve",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Cost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Append Cost"
+      }
+    },
+    "/api/v1/skus/{sku_id}/quote": {
+      "post": {
+        "operationId": "calculate_api_v1_skus__sku_id__quote_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku_id",
+            "required": true,
+            "schema": {
+              "title": "Sku Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Target"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Calculate Api V1 Skus  Sku Id  Quote Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Calculate"
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "health_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    }
+  }
+}

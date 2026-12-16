@@ -28,7 +28,7 @@ export type Change = {
 export const dimensions = ["活动", "广告组", "SKU", "搜索词"]
 export const configs = seed.map((row) => {
   const [sku, campaign, group, keyword, term] = row.slice(0, 5).map(String)
-  const [rating, budget, bid, impressions, clicks, spend, orders, organic, visits] = row.slice(5).map(Number)
+  const [rating, budget, bid, impressions, clicks, spend, orders, organic, visits] = row.slice(5, 14).map(Number)
   const item = product(sku)
   const order = readMock("orders").find((o) => o.sku === sku)!
   return {
@@ -49,7 +49,7 @@ export const configs = seed.map((row) => {
     price: Math.round(order.price * 100),
     name: item.name,
     photo: item.photo,
-    paused: sku === "HL-LT-052",
+    paused: row[14] === true,
   }
 })
 export type Config = (typeof configs)[number]
