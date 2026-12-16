@@ -110,6 +110,9 @@ function DemoApprovals() {
 }
 
 const fields: Record<string,string> = {
+  purchase:"采购", inbound:"头程", commission:"佣金", last_mile:"尾程", packing:"打包", return_loss:"退款退货损失", net_profit:"净损益", reviews:"新增评价",
+  strategy:"打法", started:"阶段开始日", target_roas:"目标 ROAS", loss_limit:"亏损上限 R$",
+  watch_days:"观察期天数", goal_orders:"目标单量", goal_reviews:"目标评价", ctr_floor:"CTR 止损线 %", cvr_floor:"CVR 止损线 %",
   queue:"履约步骤", warehouse_id:"仓库编号", label_status:"面单", invoice_status:"发票", failure:"异常",
   address_missing:"地址缺失", street:"街道", task:"推仓任务", paused:"暂停", bid:"竞价 R$", budget:"预算 R$",
   name:"标题", negative:"否词", restock:"补货量", price:"售价 R$", photo:"主图", available:"可用库存", transit:"在途", state:"状态",
@@ -154,7 +157,7 @@ export default function Approvals() {
             <button className="btn6" disabled={busy} onClick={() => decide(a.id,false)}>拒绝</button>
           </div> : <small className="push6">{a.decided_by} 处理于 {brt(Date.parse(a.decided_at))}</small>}
         </div>
-        {Object.keys(after).filter(k => before[k] !== after[k]).map(k =>
+        {Object.keys(after).filter(k => (before[k] ?? null) !== (after[k] ?? null)).map(k =>
           <p className="cap6" key={k}>{fields[k] ?? k}　{display(k,before[k])} → <b>{display(k,after[k])}</b></p>)}
       </section>
     })}

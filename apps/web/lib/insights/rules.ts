@@ -1,6 +1,7 @@
 import type { Change, Metrics } from "../ads"
 
 type Reason =
+  | "LOSS_LIMIT" | "OVER_BUDGET" | "WATCH_EXPIRED" | "CTR_STOP" | "CVR_STOP" | "FULFILLMENT_RISK"
   | "ACOS_OVER_TARGET"
   | "SPEND_NO_ORDER"
   | "HIGH_IMP_LOW_CTR"
@@ -65,6 +66,7 @@ const money = (c: number) =>
   "R$ " + (c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 type AdFacts = Pick<Metrics, "spend" | "sales" | "orders" | "impressions" | "clicks" | "budget"> & {
   campaign: string
+  strategy: string
   paused: boolean
   available: number
 }
@@ -84,7 +86,7 @@ export function adRules(f: AdFacts) {
       insight("活动", f.campaign, code, severity, excess, message, evidence, action, impact, action),
     )
   }
-  if (paused) return { findings, issue: undefined, highCost: false, priority: 0, projected: 0, spend, sales }
+  if (paused || f.strategy !== "稳定盈利") return { findings, issue: undefined, highCost: false, priority: 0, projected: 0, spend, sales }
   if (spend > 0 && !orders)
     add(
       "SPEND_NO_ORDER",

@@ -50,6 +50,7 @@ export const configs = seed.map((row) => {
     name: item.name,
     photo: item.photo,
     paused: row[14] === true,
+    strategy: String(row[15]),
   }
 })
 export type Config = (typeof configs)[number]
@@ -179,6 +180,7 @@ export function analyzeAds(rows: Daily[], health: ReturnType<typeof stockHealth>
         ...s,
         campaign: item.campaign,
         paused: item.paused,
+        strategy: item.strategy,
         available: stock.available,
       })
       return {

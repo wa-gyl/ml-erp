@@ -32,7 +32,7 @@ export default function Home() {
   const api = useOperations()
   const health = api ? [] : stockHealth(rules)
   const inventory = api ? api.findings.filter((x,i,all) => x.objectType === "SKU" && all.findIndex(f => f.object.split(" · ")[0] === x.object.split(" · ")[0]) === i) : health.flatMap((x) => x.findings.slice(0, 1)).sort(byPriority)
-  const trouble = api ? api.findings.filter(x => ["ACOS_OVER_TARGET","SPEND_NO_ORDER"].includes(x.reasonCode)) : analyzeAds(reports(), health, log).flatMap((x) => (x.highCost && x.issue ? [x.issue] : []))
+  const trouble = api ? api.adTodos : analyzeAds(reports(), health, log).flatMap((x) => (x.highCost && x.issue ? [x.issue] : []))
   const urgent = jobs.filter((j) => j.urgent)
   const pending = jobs.filter(active)
   const byQueue = (q: number) => pending.filter((j) => j.queue === q).length
@@ -46,11 +46,11 @@ export default function Home() {
       inventory[0]?.suggestedAction[0].button,
     ],
     [
-      "高花费低产出广告",
-      trouble.length,
+      api ? "广告阶段提醒" : "稳定盈利期广告提醒",
+      api?.adCount ?? trouble.length,
       "/bi/ads?risk=high",
       ChartNoAxesCombined,
-      "近 30 天 · " + trouble[0]?.suggestedAction[0].button,
+      api?.adHint ?? "近 30 天 · " + trouble[0]?.suggestedAction[0].button,
     ],
   ] as const
   const other = [

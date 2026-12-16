@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 from decimal import Decimal
+from datetime import date, timedelta
 from playwright.sync_api import sync_playwright, expect
 
 base = os.getenv("BASE_URL", "http://127.0.0.1:8080")
@@ -39,13 +40,36 @@ with sync_playwright() as pw:
     shot("home")
     visit("/bi/ads")
     shot("ads")
-    for n in (7, 14, 30):
-        page.get_by_text(f"近{n}天", exact=True).click()
+    cold = page.locator(".stageRow").filter(has_text="冷启动低价低ROI").first
+    expect(cold).to_contain_text("部分数据未接入")
+    progress = cold.inner_text()
+    cold.get_by_text("设置打法").click()
+    page.get_by_role("button", name="链接", exact=True).click()
+    page.locator(".stageForm select").select_option("冷启动低价低ROI")
+    for key, value in (("loss_limit", 300), ("watch_days", 14), ("ctr_floor", .8), ("cvr_floor", 3)):
+        assert float(page.locator(f".stageForm [name={key}]").input_value()) == value
+    shot("strategy")
+    page.get_by_text("提交打法审批", exact=True).click()
+    page.get_by_text("前往审批中心", exact=False).click()
+    page.get_by_role("button", name="拒绝", exact=True).click()
+    expect(page.get_by_role("button", name="拒绝", exact=True)).to_have_count(0)
+    visit("/bi/ads")
+    for n in (7, 14, 30, 9, 1):
+        if n in (9, 1):
+            page.get_by_text("自定义", exact=True).click()
+            start = date.fromisoformat(data["asOf"]) - timedelta(days=n-1)
+            page.get_by_label("开始日期").fill(str(start))
+            page.get_by_text("应用", exact=True).click()
+        else:
+            page.get_by_text(f"近{n}天", exact=True).click()
         expect(page.locator(".adDaily tbody tr")).to_have_count(n)
+        assert cold.inner_text() == progress
         rows = ops(f"daily?days={n}")
         actual = page.locator(".adStats").first.locator("b").all_inner_texts()
         for i, k in enumerate(("spend", "sales")):
             assert Decimal(actual[i].replace(",", "")) == sum(Decimal(r[k]) for r in rows)
+    page.get_by_text("近30天", exact=True).click()
+    expect(page.locator(".adDaily tbody tr")).to_have_count(30)
     target = next(i["object"] for i in data["findings"] if i["reasonCode"] == "ACOS_OVER_TARGET")
 
     def bid():

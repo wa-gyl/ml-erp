@@ -7,12 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StrictBool, model_validator
 from sqlalchemy.orm import Session
 
-from app.agents.advisor import OfflineAdvisor
+from app.agents.advisor import Advice, OfflineAdvisor
 from app.auth import Input
 from app.routers.integration import user
 from app.models.operations import OperationApproval
 from app.services.approval import lock_store, locked, plan
 from app.services.workspace import workspace
+from app.services.strategy import Policy
 from app.db import session
 from app.models.inventory import Warehouse
 from app.models.operations import Audit, Campaign, Daily, Position, Step, Store, Ticket
@@ -48,6 +49,13 @@ class CampaignView(Identity):
 
 
 class Metrics(Input):
+    purchase: Amount | None = None
+    inbound: Amount | None = None
+    commission: Amount | None = None
+    last_mile: Amount | None = None
+    packing: Amount | None = None
+    return_loss: Amount | None = None
+    reviews: Count | None = None
     impressions: Count
     clicks: Count
     orders: Count
@@ -205,8 +213,12 @@ def insights(db: DB, days: Days = 30, end: date | None = None,
 
 
 @router.get("/advisor")
-def advisor():
-    return OfflineAdvisor().advise([])
+def advisor(db: DB):
+    facts = current(db)
+    result = OfflineAdvisor().advise(facts)
+    if isinstance(result, Advice) and not set(result.evidenceIds) <= {f.id for f in facts}:
+        raise HTTPException(422, "建议缺少可核验的依据")
+    return result
 
 
 @router.get("/audit", response_model=list[AuditView])
@@ -248,7 +260,9 @@ def log(db, a):
 def submit(db, kind, key, action, command):
     lock_store(db)
     _, subject, before, after = plan(db, kind, key, action, command)
-    pending = scoped(OperationApproval).filter_by(kind=kind, key=key, status="pending", subject=subject)
+    pending = scoped(OperationApproval).filter_by(kind=kind, status="pending", subject=subject)
+    if kind != "strategy":
+        pending = pending.filter_by(key=key)
     if db.scalar(pending):
         raise HTTPException(409, "已有待审单，请先到审批中心处理")
     a = OperationApproval(**scope(), kind=kind, key=key, subject=subject, action=action,
@@ -263,6 +277,12 @@ def submit(db, kind, key, action, command):
 @router.get("/approvals", response_model=list[ApprovalView])
 def approvals(db: DB):
     return db.scalars(scoped(OperationApproval).order_by(OperationApproval.id.desc())).all()
+
+
+@router.put("/campaigns/{key}/strategy/{level}", status_code=202, response_model=ApprovalView)
+def change_strategy(key: int, level: Literal["SKU", "链接", "活动"], data: Policy, db: DB):
+    """全量替换该层打法。未设时继承下一层。"""
+    return submit(db, "strategy", key, "调整打法", dict(level=level, policy=data.model_dump(mode="json")))
 
 
 @router.post("/approvals", status_code=202, response_model=ApprovalView)
@@ -282,6 +302,10 @@ def decide(key: int, data: Decision, db: DB, actor=Depends(user)):
             raise HTTPException(409, "原值已变化，请拒绝旧单并重新提交")
         for field, value in after.items():
             if before.get(field) != value:
+                if value is not None and row.__table__.c[field].type.python_type is Decimal:
+                    value = Decimal(value)
+                if field == "started" and value:
+                    value = date.fromisoformat(value)
                 setattr(row, field, value)
         db.add(row)
         if a.kind == "order":
@@ -302,7 +326,7 @@ def campaign_state(key: int, data: Pause, db: DB):
 
 @router.put("/campaigns/{key}/daily/{day}", status_code=202, response_model=ApprovalView)
 def record_metrics(key: int, day: date, data: Metrics, db: DB):
-    return submit(db, "daily", key, "campaign.daily", dict(date=day.isoformat(), metrics=data.model_dump(mode="json")))
+    return submit(db, "daily", key, "campaign.daily", dict(date=day.isoformat(), metrics=data.model_dump(mode="json", exclude_unset=True)))
 
 
 @router.put("/inventory/{key}", status_code=202, response_model=ApprovalView)

@@ -206,7 +206,7 @@ def test_campaign_first_edit_and_persisted_review(demo):
     client, db = demo
     data = client.get(ROOT + "/workspace").json()
     c = next(c for c in data["configs"] if not c["paused"])
-    assert "整体达标" in data["adConclusion"]
+    assert "稳定盈利期" in data["adConclusion"]
     for action, field, value in [("改标题", "name", "新标题"), ("改售价", "price", 5021),
                                  ("补货", "restock", 9), ("改主图", "photo", 14)]:
         value = 0 if action == "改主图" and c[field] == value else value
@@ -219,3 +219,115 @@ def test_campaign_first_edit_and_persisted_review(demo):
         assert next(r for r in current["configs"] if r["dbId"] == c["dbId"])[field] == value
         assert current["history"][0]["action"] == action
     assert data["rows"] == current["rows"]
+
+
+def test_policy_hierarchy_and_stage_approval(demo):
+    client, _ = demo
+    def workspace(days=30):
+        return client.get(ROOT + f"/workspace?days={days}").json()
+    c = workspace()["configs"][0]
+    url = f"{ROOT}/campaigns/{c['dbId']}/strategy/"
+    today = datetime.now(BRT).date().isoformat()
+
+    def codes():
+        return [i["reasonCode"] for i in workspace()["findings"] if i["object"] == c["campaign"]]
+
+    assert "ACOS_OVER_TARGET" in codes()
+    assert client.put(url+"活动", json={"strategy":"冷启动低价低ROI"}).status_code == 422
+    p = client.put(url+"链接", json=dict(strategy="冷启动低价低ROI", started=today,
+                                     loss_limit="25.00", watch_days=7, goal_reviews=3))
+    assert "ACOS_OVER_TARGET" in codes()
+    apply(client, p)
+    assert "ACOS_OVER_TARGET" not in codes()
+    stage = workspace(7)["configs"][0]["stage"]
+    assert stage["source"] == "链接" and stage["progress"]["loss"] is None
+    assert stage["progress"] == workspace(30)["configs"][0]["stage"]["progress"]
+    apply(client, client.put(url+"活动", json=dict(strategy="清仓引流", started=today)))
+    assert not codes()
+    apply(client, client.put(url+"活动", json=dict(strategy="稳定盈利", started=today, target_roas=1)))
+    assert "ACOS_OVER_TARGET" not in codes()
+    apply(client, client.put(url+"活动", json=dict(strategy="未设")))
+    assert workspace()["configs"][0]["stage"]["source"] == "链接"
+
+
+def test_cold_stops_and_missing_facts():
+    from types import SimpleNamespace
+    from decimal import Decimal
+    from app.services.strategy import Policy, progress, cold_alerts, realized
+    today = datetime.now(BRT).date()
+    policy = Policy(strategy="冷启动低价低ROI", started=today, loss_limit=300, watch_days=14,
+                    ctr_floor="0.80", cvr_floor=3)
+    row = SimpleNamespace(date=today, impressions=10000, clicks=100, orders=3, reviews=0,
+                          total=100, purchase=100, inbound=50, commission=20, last_mile=40,
+                          packing=10, spend=150, budget=1000, return_loss=30)
+
+    def alerts(out=False, blocked=0):
+        state = progress(policy, [row], today)
+        return [x[0] for x in cold_alerts(policy, [row], state, out, blocked)]
+
+    assert realized(vars(row)) == -300
+    assert alerts() == ["LOSS_LIMIT"]
+    row.return_loss = Decimal("29.99")
+    assert alerts() == []
+    row.return_loss = Decimal("30.01")
+    assert alerts() == ["LOSS_LIMIT"]
+    row.return_loss = None
+    state = progress(policy, [row], today)
+    assert state["loss"] is None and state["missing"] == ["退款退货损失"]
+    assert not alerts()
+    row.impressions, row.clicks, row.orders = 9999, 19, 0
+    assert not alerts()
+    row.impressions = 10000
+    assert alerts() == ["CTR_STOP"]
+    row.clicks = 20
+    assert alerts() == ["CTR_STOP", "CVR_STOP"]
+    row.clicks = 80
+    assert alerts() == ["CVR_STOP"]
+    policy.ctr_floor = policy.cvr_floor = None
+    assert not alerts()
+    row.spend = 1001
+    assert alerts(True, 1) == ["OVER_BUDGET", "OUT_OF_STOCK", "FULFILLMENT_RISK"]
+    row.spend = 1000
+    policy.started = today.fromordinal(today.toordinal()-13)
+    assert not alerts()
+    policy.started = today.fromordinal(today.toordinal()-14)
+    assert alerts() == ["WATCH_EXPIRED"]
+
+
+def test_actual_profit_from_approved_daily_facts(demo):
+    client, db = demo
+    today = datetime.now(BRT).date()
+    c = client.get(ROOT + "/workspace").json()["configs"][0]
+    url = f"{ROOT}/campaigns/{c['dbId']}"
+    apply(client, client.put(url + "/strategy/活动", json=dict(strategy="冷启动低价低ROI",
+                                                            started=str(today), loss_limit="300.00")))
+    payload = dict(impressions=10000, clicks=50, spend="150.00", orders=0, sales=0,
+                   total=100, budget=900, visits=20, units=0, organic=1, purchase=100,
+                   inbound=50, commission=20, last_mile=40, packing=10, return_loss=30)
+    day = url + "/daily/" + str(today)
+    assert client.put(day, json={**payload, "net_profit": 50}).status_code == 422
+    assert apply(client, client.put(day, json=payload))["net_profit"] == "-300.00"
+    db.expire_all()
+    for n in (7, 14, 30, 9, 1):
+        data = client.get(ROOT + f"/workspace?days={n}").json()
+        state = data["configs"][0]["stage"]["progress"]
+        assert state["loss"] == "300.00" and state["elapsed"] == 1
+        codes = [r["reasonCode"] for r in data["findings"] if r["object"] == c["campaign"]]
+        assert "LOSS_LIMIT" in codes and "SPEND_NO_ORDER" not in codes
+    apply(client, client.put(day, json={**payload, "packing": None}))
+    assert client.get(ROOT + "/workspace").json()["configs"][0]["stage"]["progress"]["loss"] is None
+
+
+def test_unset_is_not_stable_and_agent_cannot_write(demo):
+    from pydantic import ValidationError
+    from app.agents.advisor import Advice
+    client, _ = demo
+    c = client.get(ROOT + "/workspace").json()["configs"][0]
+    apply(client, client.put(f"{ROOT}/campaigns/{c['dbId']}/strategy/SKU", json={"strategy": "未设"}))
+    data = client.get(ROOT + "/workspace").json()
+    assert data["configs"][0]["stage"]["policy"]["strategy"] == "未设"
+    assert all(f["object"] != c["campaign"] for f in data["findings"])
+    with pytest.raises(ValidationError):
+        Advice(status="已接入", suggestion="诊断", evidenceIds=[])
+    with pytest.raises(ValidationError):
+        Advice(status="已接入", suggestion="诊断", evidenceIds=["a"], approve=True)

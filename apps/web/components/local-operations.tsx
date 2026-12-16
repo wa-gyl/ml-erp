@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
 import type { Job } from "@/lib/risk"
-import type { Config, Daily, Change } from "@/lib/ads"
+import type { Config, Daily, Change, Metrics } from "@/lib/ads"
 import type { Insight } from "@/lib/insights/rules"
 
 type Approval = {
@@ -10,13 +10,23 @@ type Approval = {
   before: Record<string, unknown>; after: Record<string, unknown>
   requested_by: string; decided_by: string; created_at: string; decided_at: string
 }
+type Policy = {
+  strategy:string; started:string | null; target_roas:string | null; loss_limit:string | null
+  watch_days:number | null; goal_orders:number | null; goal_reviews:number | null
+  ctr_floor:string | null; cvr_floor:string | null
+}
+export type Stage = {
+  source:string | null; policy:Policy; listing:string | null; options:Record<string,Policy | null>
+  progress:{missing:string[]; elapsed:number; days:number | null; loss:string | null; orders:number | null; reviews:number | null}
+}
 type Workspace = {
   store: string; now: number; end: string
-  adConclusion: string; highConclusion: string; urgentMinutes: number
+  report:{ current:Metrics; previous:Metrics; diff:Record<keyof Metrics,number|null>; complete:boolean; daily:(Metrics & {date:string})[] }
+  asOf:string; adCount:number; adConclusion: string; adTodos: Insight[]; adHint:string; urgentMinutes: number
   jobs: (Job & { dbId: number; itemName: string; ticket?: {type: string; request: string; state: string} })[]
   stock: {sku: string; warehouse: string; available: number; mapped: boolean}[]
   late: number; syncFailures: number
-  configs: (Config & { dbId: number; negative: boolean; restock: number })[]
+  configs: (Config & { metrics:Metrics; available:number; stage:Stage; dbId: number; negative: boolean; restock: number })[]
   rows: (Daily & {dbId: number})[]
   history: (Change & {dbId: number})[]
   findings: Insight[]
@@ -27,16 +37,17 @@ type Operations = Workspace & {
   period: Period
   range: (period: Period) => void
   submit: (kind: "campaign" | "order", key: number, action: string, value?: string, retry?: boolean) => Promise<string>
+  strategy: (id:number, level:string, body:object)=>Promise<string>
   decide: (id: number, approve: boolean) => Promise<string>
   exit: () => void
 }
 const Context = createContext<Operations | null>(null)
 export const useOperations = () => useContext(Context)
 
-async function request<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
+async function request<T>(path: string, body?: object, signal?: AbortSignal, method = "POST"): Promise<T> {
   const response = await fetch("/api/v1/" + path, {
     cache: "no-store", signal,
-    method: body ? "POST" : "GET",
+    method: body ? method : "GET",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   })
@@ -74,9 +85,9 @@ export function LocalOperations({children, exit}: {children: React.ReactNode; ex
     return () => { clearInterval(timer); controller.abort() }
   }, [query, version, path])
 
-  async function submit(path: string, body: object) {
+  async function submit(path: string, body: object, method = "POST") {
     try {
-      await request("ops/approvals" + path, body)
+      await request("ops/" + path, body, undefined, method)
       reload(x => x + 1)
       return ""
     } catch (e) {
@@ -105,7 +116,8 @@ export function LocalOperations({children, exit}: {children: React.ReactNode; ex
   </main>
   return <Context.Provider value={{...data, exit, range,
     period: selected ?? {length:30, end:data.end, preset:30},
-    submit: (kind,key,action,value="",retry=false) => submit("", {kind,key,action,value,retry}),
-    decide: (id, approve) => submit("/" + id + "/decision", {approve}),
+    submit: (kind,key,action,value="",retry=false) => submit("approvals", {kind,key,action,value,retry}),
+    strategy: (id,level,body) => submit("campaigns/" + id + "/strategy/" + level, body, "PUT"),
+    decide: (id, approve) => submit("approvals/" + id + "/decision", {approve}),
   }}>{children}</Context.Provider>
 }

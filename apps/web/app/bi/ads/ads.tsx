@@ -22,7 +22,8 @@ import { defaultRules, stockHealth } from "@/lib/stock-health"
 import { brt } from "@/lib/demo"
 import { day, dateAt } from "@/lib/bi"
 import { RuleNote } from "@/components/rule-note"
-import { adConclusion, byPriority, Insight } from "@/lib/insights/rules"
+import { byPriority, Insight } from "@/lib/insights/rules"
+import { Stages } from "./stages"
 import ActionPanel from "./actions"
 import "./ads.css"
 
@@ -127,7 +128,7 @@ export default function Ads({ risk }: { risk: boolean }) {
   const [rules] = useLocal("p2.rules", defaultRules)
   const [dim, group] = useState(0),
     [selected, select] = useState("")
-  const today = dateAt()
+  const today = api?.asOf ?? dateAt()
   const [period, setPeriod] = useState({ length: 30, end: today, preset: 30 })
   const { length, end, preset } = api?.period ?? period
   const range = api?.range ?? setPeriod
@@ -135,32 +136,32 @@ export default function Ads({ risk }: { risk: boolean }) {
   const start = shift(end, 1 - length)
   const rows = api ? api.rows.filter(r => r.date >= start) : reports(length, end)
   const previous = api ? api.rows.filter(r => r.date < start) : reports(length, shift(start, -1))
-  const now = stats(rows), prev = stats(previous)
+  const now = api?.report.current ?? stats(rows), prev = api?.report.previous ?? stats(previous)
   const groupByDay = new Map<string, Daily[]>()
-  for (const row of rows) {
+  for (const row of api ? [] : rows) {
     if (!groupByDay.has(row.date)) groupByDay.set(row.date, [])
     groupByDay.get(row.date)!.push(row)
   }
-  const daily = Array.from(groupByDay, ([date, slice]) => ({date, ...stats(slice)}))
+  const daily = api?.report.daily ?? Array.from(groupByDay, ([date, slice]) => ({date, ...stats(slice)}))
   const objects = api ? api.configs.map(c => {
     const days = api.rows.filter(r => r.date >= start && r.dbId === c.dbId)
-    const s = stats(days)
+    const s = c.metrics
     const findings = api.findings.filter(f => f.objectType === "活动" && f.object === c.campaign) as Insight<Change["action"]>[]
     const issue = findings.find(f => f.severity !== "info")
     const highCost = issue?.reasonCode === "SPEND_NO_ORDER" || issue?.reasonCode === "ACOS_OVER_TARGET"
     const priority = issue?.priority ?? 0
-    const available = api.stock.filter(p => p.sku === c.sku).reduce((n,p) => n+p.available, 0)
+    const available = c.available
     const suggestion: Change["action"] = c.paused ? "恢复" : issue?.suggestedAction[0].action ?? "调竞价"
     return {item:{...c, history:api.history.filter(h => h.dbId === c.dbId)}, days, s, stock:{available},
       findings, issue, highCost, priority, projected:highCost ? priority : 0, spend:s.spend, sales:s.sales, suggestion}
   }).sort(byPriority) : analyzeAds(rows, stockHealth(rules), log)
-  const issues = objects.filter((o) => (risk ? o.highCost : o.issue))
+  const issues = objects.filter((o) => (risk && !api ? o.highCost : o.issue))
   const picked = objects.find((o) => o.item.campaign === selected)
   function metric(k: keyof typeof now) {
     const v = now[k],
       p = prev[k]
-    const complete = !api || previous.length === length * api.configs.length
-    const diff = complete && p && v !== null ? (v - p) / p : null
+    const complete = api?.report.complete ?? true
+    const diff = api ? api.report.diff[k] : p && v !== null ? (v - p) / p : null
     return (
       <div key={k} title={"上期 " + (complete ? display(prev, k) : unavailable)}>
         <small>{labels[k]}</small>
@@ -226,7 +227,7 @@ export default function Ads({ risk }: { risk: boolean }) {
       {notice && <a className="notice6" href="/approvals">{notice} · 前往审批中心 →</a>}
       {api && daily.length < length && <p className="cap6">所选周期有缺失，仅汇总已入库的 {daily.length} 天。</p>}
       <section className="box6">
-        <RuleNote text={api ? (risk ? api.highConclusion : api.adConclusion) : adConclusion(objects, length, risk)} items={issues.flatMap((o) => o.findings)} />{" "}
+        <RuleNote text={api ? api.adConclusion : "整体 ACOS " + pct(now.acos) + " · 稳定盈利期 " + issues.length + " 条在投活动需处理。切换本地 API 查看冷启动止损与阶段进度。"} items={issues.flatMap((o) => o.findings)} />{" "}
         {rows.length > 0 && <div className="adStats">{main.map(metric)}</div>}
         <details>
           <summary>更多指标</summary>
@@ -236,13 +237,15 @@ export default function Ads({ risk }: { risk: boolean }) {
       <section className="box6">
         <h2 className="cap6">
           需要你处理 <span className="pill6">规则</span>
-          <small>{risk ? "高花费低产出 · " : ""}按超目标花费排序</small>
+          <small>{api ? "稳定盈利看回报，冷启动看硬性风险" : "按超目标花费排序"}</small>
         </h2>
         {issues.slice(0, 5).map((o) => (
           <div className="issueAd" key={o.item.campaign}>
             <button onClick={() => select(o.item.campaign)}>{o.item.campaign}</button>
-            <span className="orange6">{o.issue?.message}</span>
-            <span className="dim6">花费 R$ {money(o.s.spend)}</span>
+            <span className="orange6">{(api ? api.configs.find(c=>c.campaign === o.item.campaign)?.stage.policy.strategy : o.item.strategy) + " · "}{o.issue?.message}</span>
+            <span className="dim6">{api && o.issue && !o.highCost
+              ? o.issue.evidence[0].field + " " + o.issue.evidence[0].value
+              : "花费 R$ " + money(o.s.spend)}</span>
             {button(o)}
           </div>
         ))}
@@ -275,7 +278,7 @@ export default function Ads({ risk }: { risk: boolean }) {
                     const c = o.item
                     return (
                       <tr key={c.campaign} onClick={() => select(c.campaign)}>
-                        <td>{[c.campaign, c.group, c.sku, c.term][dim]}</td>
+                        <td>{[c.campaign, c.group, c.sku, c.term][dim]} <small>{c.strategy}</small></td>
                         <td>{money(o.s.spend)}</td>
                         <td>{o.s.orders}</td>
                         <td>{pct(o.s.acos)}</td>
@@ -295,6 +298,7 @@ export default function Ads({ risk }: { risk: boolean }) {
           </table>
         </details>
       </section>
+      <Stages notify={notify}/>
       <section className="box6">
         <details>
           <summary>看逐日明细</summary>

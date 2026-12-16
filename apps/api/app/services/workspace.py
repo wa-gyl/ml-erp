@@ -1,7 +1,8 @@
 """Seller view of scoped local facts. Ad monetary values are integer centavos."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from math import ceil
+from decimal import Decimal
 
 from app.models.inventory import Warehouse, Sync
 from app.models.operations import Campaign, Daily, OperationApproval, Position, Step, Store, Ticket
@@ -23,11 +24,45 @@ def review_value(action, data):
     return "已暂停" if data["paused"] else "在投"
 
 
+def metrics(rows):
+    keys = "impressions clicks spend orders sales organic units total budget visits".split()
+    totals = {key: sum(r[key] for r in rows) for key in keys}
+    totals["listingOrders"] = sum(r["listingOrders"] for r in rows)
+    for key, numerator, denominator in (
+        ("ctr", "clicks", "impressions"), ("cpc", "spend", "clicks"),
+        ("conversion", "orders", "clicks"), ("acos", "spend", "sales"),
+        ("roas", "sales", "spend"), ("cpa", "spend", "orders"),
+        ("tacos", "spend", "total"), ("usage", "spend", "budget"),
+        ("listing", "listingOrders", "visits"),
+    ):
+        totals[key] = Decimal(totals[numerator]) / totals[denominator] if totals[denominator] else None
+    del totals["listingOrders"]
+    return totals
+
+
+def report(rows, selected, configs, days):
+    today = metrics(selected)
+    previous = metrics(rows[:len(rows)-len(selected)])
+    complete = len(rows) - len(selected) == len(configs) * days
+    diff = {k: (Decimal(v) - previous[k]) / previous[k] if complete and previous[k] and v is not None else None
+            for k, v in today.items()}
+    grouped = defaultdict(list)
+    by_campaign = defaultdict(list)
+    for r in selected:
+        grouped[r["date"]].append(r)
+        by_campaign[r["dbId"]].append(r)
+    for c in configs:
+        c["metrics"] = metrics(by_campaign[c["dbId"]])
+    return dict(current=today, previous=previous, diff=diff, complete=complete,
+                daily=[dict(date=day, **metrics(items)) for day, items in grouped.items()])
+
+
 def workspace(db, days, end):
     store = db.scalar(scoped(Store).with_for_update(read=True))
     now = datetime.now(BRT)
     end = end or now.date()
-    findings = current(db, days, end, now)
+    stages = {}
+    findings = current(db, days, end, now, stages)
     skus = {s.id: s for s in db.scalars(scoped(Sku))}
     warehouses = {w.id: w.code for w in db.scalars(scoped(Warehouse))}
     positions = {(p.sku_id, p.warehouse_id): p for p in db.scalars(scoped(Position))}
@@ -69,14 +104,15 @@ def workspace(db, days, end):
     campaigns = {c.id: c for c in db.scalars(scoped(Campaign).order_by(Campaign.id))}
     for c in campaigns.values():
         t = c.targeting
-        configs.append(dict(dbId=c.id, sku=skus[c.sku_id].sku_code, campaign=c.name,
+        available = sum(p.available for p in positions.values() if p.sku_id == c.sku_id)
+        configs.append(dict(available=available, strategy=stages[c.id]["policy"].strategy, stage=stages[c.id], dbId=c.id, sku=skus[c.sku_id].sku_code, campaign=c.name,
                             paused=c.paused, budget=int(c.budget*100), bid=int(c.bid*100),
                             price=t.get("price", prices.get(c.sku_id)), name=t.get("name", skus[c.sku_id].name),
                             group=t["group"], keyword=t["keyword"], term=t["term"], rating=float(t["rating"]),
                             photo=t.get("photo"), negative=bool(t.get("negative")), restock=t.get("restock", 0)))
     period = scoped(Daily).where(Daily.date.between(end - timedelta(days=2*days-1), end))
     for d in db.scalars(period.order_by(Daily.date, Daily.campaign_id)):
-        rows.append(dict(date=d.date, sku=skus[campaigns[d.campaign_id].sku_id].sku_code, dbId=d.campaign_id,
+        rows.append(dict(date=d.date, acos=d.spend/d.sales if d.sales else None, sku=skus[campaigns[d.campaign_id].sku_id].sku_code, dbId=d.campaign_id,
                          impressions=d.impressions, clicks=d.clicks, orders=d.orders, units=d.units,
                          organic=d.organic, visits=d.visits, listingOrders=d.orders+d.organic,
                          spend=int(d.spend*100), sales=int(d.sales*100), total=int(d.total*100), budget=int(d.budget*100)))
@@ -86,8 +122,16 @@ def workspace(db, days, end):
                             value=a.command.get("value", ""), time=int(a.decided_at.timestamp()*1000),
                             before=review_value(a.action, a.before), after=review_value(a.action, a.after)))
     selected = [r for r in rows if r["date"] > end - timedelta(days=days)]
-    return dict(adConclusion=ad_summary(selected, findings, days),
-                highConclusion=ad_summary(selected, findings, days, high_only=True),
+    modes = {c.name: stages[c.id]["policy"].strategy for c in campaigns.values()}
+    alerts = {}
+    for f in findings:
+        if f.objectType == "活动" and f.severity != "info":
+            alerts.setdefault(f.object, f)
+    todos = list(alerts.values())
+    counts = Counter(modes[t.object] for t in todos)
+    return dict(report=report(rows, selected, configs, days), asOf=now.date(), adCount=len(todos),
+                adConclusion=ad_summary(selected, findings, modes), adTodos=todos,
+                adHint=" · ".join(f"{name} {n}" for name, n in counts.items()),
                 urgentMinutes=URGENT_MINUTES, store=store.name if store else None, now=int(now.timestamp()*1000), end=end,
                 jobs=jobs, configs=configs, rows=rows, stock=stock, findings=findings, history=history,
                 late=sum(t.state == "超时" for t in tickets),

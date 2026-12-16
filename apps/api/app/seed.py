@@ -10,17 +10,15 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import engine
 from app.models.inventory import Warehouse
-from app.models.operations import Audit, Campaign, Daily, Position, Step, Store, Ticket
+from app.models.operations import Audit, Campaign, Daily, Position, Step, Store, Strategy, Ticket
 from app.models.orders import Order
+from app.services.strategy import COLD
 from app.models.sku import Sku
 from app.scope import scope, scoped
 from app.services.insights import BRT, refresh
 
 
 def seed(db, directory):
-    if db.scalar(scoped(Store)):
-        return False
-
     def read(name):
         return json.loads((directory / (name + ".json")).read_text(), parse_float=Decimal)
 
@@ -29,6 +27,24 @@ def seed(db, directory):
         db.add(row)
         db.flush()
         return row.id
+
+    if db.scalar(scoped(Store)):
+        # Upgrade only confirmed fixture links in older local demo stores. Never infer a strategy.
+        if not db.scalar(scoped(Audit).filter_by(action="demo.seed")):
+            return False
+        codes = {s.id: s.sku_code for s in db.scalars(scoped(Sku))}
+        links = read("mapping")
+        known = {(r[0], r[1]) for r in read("ads")}
+        added = {}
+        for c in db.scalars(scoped(Campaign).filter_by(listing=None)):
+            code = codes[c.sku_id]
+            matches = {m["listing"] for m in links if m["sku"] == code and m["listing"]}
+            if (code, c.name) in known and len(matches) == 1:
+                c.listing = added[c.name] = matches.pop()
+        if added:
+            insert(Audit, actor="owner", action="demo.links", subject="ad_campaign", changes=added)
+            refresh(db)
+        return bool(added)
 
     now = datetime.now(BRT)
     insert(Store, name="HLSBRASIL", site="MLB", currency="BRL")
@@ -71,10 +87,14 @@ def seed(db, directory):
 
     # Same calendar-day series as apps/web/lib/ads.ts, 30 days plus the prior period.
     for i, data in enumerate(read("ads")):
-        sku, name, group, keyword, term, rating, budget, bid, imp, clicks, cost, orders, organic, visits, paused = data
-        cid = insert(Campaign, name=name, sku_id=skus[sku], paused=paused,
+        sku, name, group, keyword, term, rating, budget, bid, imp, clicks, cost, orders, organic, visits, paused, mode = data
+        listings = {m["listing"] for m in links if m["sku"] == sku}
+        cid = insert(Campaign, name=name, listing=next(iter(listings)) if len(listings) == 1 else None, sku_id=skus[sku], paused=paused,
                      budget=Decimal(budget)/100, bid=Decimal(bid)/100,
                      targeting=dict(photo=photos[sku], group=group, keyword=keyword, term=term, rating=str(rating)))
+        insert(Strategy, level="SKU", ref=str(skus[sku]), strategy=mode,
+               started=now.date()-timedelta(days=4 if mode == COLD else 59),
+               **(dict(watch_days=14, loss_limit=300, ctr_floor=Decimal("0.80"), cvr_floor=3, goal_orders=10, goal_reviews=3) if mode == COLD else {}))
         for offset in range(60):
             date = now.date() - timedelta(days=offset)
             serial = date.toordinal() - 719163

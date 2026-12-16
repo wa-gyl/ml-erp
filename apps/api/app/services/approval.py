@@ -8,6 +8,8 @@ from app.models.inventory import Warehouse
 from app.models.integration import IntegrationSetting
 from app.models.operations import Campaign, Daily, Position, Step, Store, Ticket
 from app.models.orders import Order
+from app.models.operations import Strategy
+from app.services.strategy import Policy, references, COSTS, realized
 from app.models.sku import Sku
 from app.scope import scoped, scope
 from app.services.integration import expired, read
@@ -105,6 +107,15 @@ def order_patch(db, o, action, value, retry):
 
 
 def plan(db, kind, key, action, command):
+    if kind == "strategy":
+        c = locked(db, Campaign, key)
+        level = command["level"]
+        ref = references(c)[level]
+        require(ref, "未关联链接，请先配对")
+        row = db.scalar(scoped(Strategy).filter_by(level=level, ref=ref).with_for_update())
+        before = Policy.model_validate(row, from_attributes=True).model_dump(mode="json") if row else {}
+        subject = {"活动": c.name, "SKU": locked(db, Sku, c.sku_id).sku_code, "链接": ref}[level]
+        return row or Strategy(**scope(), level=level, ref=ref), level + " · " + subject, before, command["policy"]
     model = {"campaign": Campaign, "order": Order, "daily": Campaign,
              "ticket": Ticket, "inventory": Position}[kind]
     row = locked(db, model, key)
@@ -123,7 +134,11 @@ def plan(db, kind, key, action, command):
         day = date.fromisoformat(command["date"])
         subject = row.name + " " + command["date"]
         row = db.scalar(scoped(Daily).filter_by(campaign_id=key, date=day).with_for_update())
-        patch = command["metrics"]
+        patch = dict(command["metrics"])
+        fields = [*COSTS, "reviews", "net_profit"]
+        net = realized({**(vars(row) if row else {}), **patch})
+        require(net is None or abs(net) < 10**10, "净损益超出金额范围")
+        patch["net_profit"] = str(net) if net is not None else None
         if not row:
             return Daily(**scope(), campaign_id=key, date=day), subject, {}, patch
     else:

@@ -14,6 +14,7 @@ import { advisor } from "../lib/insights/advisor.ts"
 const ad = (changes) =>
   adRules({
     campaign: "A",
+    strategy: "稳定盈利",
     spend: 1500,
     sales: 10000,
     orders: 1,
@@ -120,4 +121,12 @@ test("paused ads retain historical totals without triggering tasks",()=>{
 })
 test("seller actions match the primary reason",()=>{
  for(const [f,action] of [[{spend:1501,available:0},"调竞价"],[empty,"暂停"],[{clicks:99},"改主图"],[{...empty,spend:0},"改售价"]])assert.equal(ad(f).issue.suggestedAction[0].button,action)
+})
+
+
+test("demo never applies profit alerts to cold, clearance or unset campaigns", () => {
+  for (const strategy of ["冷启动低价低ROI", "清仓引流", "未设"]) {
+    assert.equal(ad({ strategy, spend: 9000 }).issue, undefined)
+    assert.equal(ad({ strategy, spend: 1000, orders: 0, sales: 0 }).issue, undefined)
+  }
 })

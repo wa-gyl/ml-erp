@@ -15,3 +15,7 @@
 .adLegend i{width:10px;height:10px;border-radius:2px;background:#306eff;margin-left:9px}
 .adLegend i:nth-child(2){background:#9bc7ff}
 .adLegend i:nth-child(3){background:#e08a20;height:3px;width:15px}
+.stageRow{display:grid;grid-template-columns:135px 138px 1fr auto;align-items:center;padding:10px 16px;border-top:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}
+.stageRow b{font-weight:500;color:#425a80}
+.stageForm{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:16px}
+.stageForm input,.stageForm select{display:block;margin-top:6px;width:100%;border:1px solid var(--line);padding:6px}

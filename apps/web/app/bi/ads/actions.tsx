@@ -79,9 +79,9 @@ export default function ActionPanel({
       : action === "改标题" || action === "改主图"
         ? !!encoded && encoded !== initial
         : true
-  const spend = s.spend * (+encoded / c.bid)
+  const spend = api ? 0 : s.spend * (+encoded / c.bid)
   const impact =
-    !days.length ? unavailable : action === "调竞价"
+    api ? (issue?.estimatedImpact ?? unavailable) : !days.length ? unavailable : action === "调竞价"
       ? "假设点击和销售额不变、CPC 与竞价同比例变化，ACOS " +
         pct(s.acos) +
         " → " +
@@ -320,7 +320,7 @@ export default function ActionPanel({
                   <td>{money(r.spend)}</td>
                   <td>{r.orders}</td>
                   <td>{money(r.sales)}</td>
-                  <td>{r.sales ? pct(r.spend / r.sales) : unavailable}</td>
+                  <td>{api ? pct((r as Daily & {acos:number|null}).acos) : r.sales ? pct(r.spend / r.sales) : unavailable}</td>
                 </tr>
               ))}
             </tbody>
