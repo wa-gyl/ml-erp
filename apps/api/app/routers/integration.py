@@ -3,20 +3,22 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy.orm import Session
 
 from app.auth import Input, Login, approved, bearer, login, owner
 from app.models.integration import IntegrationCheckLog, IntegrationSetting
-from app.routers.skus import DB
+from app.db import session
 from app.scope import scoped
 from app.services.integration import Invoice, Key, Platform, Warehouse, expired, public, read, save, verify
 
+DB = Annotated[Session, Depends(session)]
 router = APIRouter(prefix="/api/v1/settings")
 
 
 def user(request: Request, response: Response, auth=Depends(bearer)):
     response.headers["Cache-Control"] = "no-store"
     token = request.cookies.get("integration_owner")
-    if not auth and token:
+    if not auth and token and "authorization" not in request.headers:
         auth = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
     return owner(auth)
 

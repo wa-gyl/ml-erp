@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import engine
-from app.models.inventory import Warehouse
+from app.models.inventory import Mapping, Warehouse
+from app.models.m1 import SkuCost
 from app.models.operations import Audit, Campaign, Daily, Position, Step, Store, Strategy, Ticket
 from app.models.orders import Order
 from app.services.strategy import COLD
@@ -28,6 +29,37 @@ def seed(db, directory):
         db.flush()
         return row.id
 
+    def import_local_facts():
+        if db.scalar(scoped(Audit).filter_by(action="demo.local")):
+            return False
+        skus = {s.sku_code: s.id for s in db.scalars(scoped(Sku))}
+        for product in read("products"):
+            sid = skus.get(product["sku"])
+            if sid and not db.scalar(scoped(SkuCost).filter_by(sku_id=sid)):
+                insert(SkuCost, sku_id=sid, purchase_cny=product["cost"], weight_kg=product["weight"],
+                       carton=dict(package_cm=product["box"], carton_cm=product["carton"][:3],
+                                   units=product["carton"][3], usd_per_cbm=1100))
+        platform = db.scalar(scoped(Warehouse).filter_by(kind="platform", code="MLB"))
+        pid = platform.id if platform else insert(Warehouse, kind="platform", code="MLB")
+        links = read("mapping")
+        for item in read("stock"):
+            w = db.scalar(scoped(Warehouse).filter_by(code=item["warehouse"]))
+            if not w:
+                continue
+            pos = db.scalar(scoped(Position).filter_by(sku_id=skus.get(item["sku"]), warehouse_id=w.id))
+            if not pos:
+                continue
+            pos.capacity, pos.sales_7d = item["capacity"], item["sales"][1]
+            matches = [m for m in links if m["source"] == w.code and m["unit"] and m["unit"] == item["unit"]]
+            if (w.kind == "wms" and pos.mapped and len(matches) == 1 and matches[0]["sku"] == item["sku"]
+                    and not db.scalar(scoped(Mapping).filter_by(sku_id=pos.sku_id, warehouse_id=w.id))):
+                link = matches[0]
+                pos.platform_quantity = 0  # Empty local platform simulator, never an observed ML balance.
+                insert(Mapping, sku_id=pos.sku_id, platform_id=pid, warehouse_id=w.id,
+                       item=link["listing"], variant=link["variant"], wms_sku=link["unit"], coverage_days=14)
+        insert(Audit, actor="owner", action="demo.local", subject="HLSBRASIL", changes={"source": "fixtures"})
+        return True
+
     if db.scalar(scoped(Store)):
         # Upgrade only confirmed fixture links in older local demo stores. Never infer a strategy.
         if not db.scalar(scoped(Audit).filter_by(action="demo.seed")):
@@ -44,7 +76,7 @@ def seed(db, directory):
         if added:
             insert(Audit, actor="owner", action="demo.links", subject="ad_campaign", changes=added)
             refresh(db)
-        return bool(added)
+        return import_local_facts() or bool(added)
 
     now = datetime.now(BRT)
     insert(Store, name="HLSBRASIL", site="MLB", currency="BRL")
@@ -109,6 +141,7 @@ def seed(db, directory):
                          clicks=clicks+2*d-5*old, spend=Decimal(cost+51*d-300*old)/100,
                          orders=count, units=units, organic=natural, visits=visits+d*4,
                          sales=prices[sku]*units, total=prices[sku]*(units+natural), budget=Decimal(budget)/100))
+    import_local_facts()
     insert(Audit, actor="owner", action="demo.seed", subject="HLSBRASIL", changes={"days": 60})
     refresh(db)
     return True

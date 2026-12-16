@@ -45,6 +45,17 @@
             ],
             "title": "Decided By"
           },
+          "execution_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Error"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -72,6 +83,7 @@
         },
         "required": [
           "id",
+          "execution_error",
           "kind",
           "key",
           "subject",
@@ -1752,6 +1764,12 @@
       "TicketState": {
         "additionalProperties": false,
         "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
           "state": {
             "enum": [
               "待处理",
@@ -1783,6 +1801,17 @@
             "title": "Message",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "order_id": {
             "title": "Order Id",
             "type": "integer"
@@ -1798,6 +1827,7 @@
         },
         "required": [
           "id",
+          "note",
           "order_id",
           "category",
           "state",
@@ -1805,6 +1835,23 @@
           "translation"
         ],
         "title": "TicketView",
+        "type": "object"
+      },
+      "Trial": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "$ref": "#/components/schemas/Cost"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          }
+        },
+        "required": [
+          "cost",
+          "target"
+        ],
+        "title": "Trial",
         "type": "object"
       },
       "ValidationError": {
@@ -2191,10 +2238,12 @@
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
               }
             },
             "description": "Successful Response"
@@ -2230,16 +2279,6 @@
               "title": "Target Id",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2253,10 +2292,12 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
               }
             },
             "description": "Successful Response"
@@ -3291,6 +3332,30 @@
         ]
       }
     },
+    "/api/v1/ops/stock-room": {
+      "get": {
+        "operationId": "stock_room_api_v1_ops_stock_room_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stock Room",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
     "/api/v1/ops/stores": {
       "get": {
         "operationId": "stores_api_v1_ops_stores_get",
@@ -3892,18 +3957,6 @@
       },
       "post": {
         "operationId": "create_sku_api_v1_skus_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3915,10 +3968,12 @@
           "required": true
         },
         "responses": {
-          "201": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
               }
             },
             "description": "Successful Response"
@@ -3940,6 +3995,27 @@
           }
         ],
         "summary": "Create Sku"
+      }
+    },
+    "/api/v1/skus/catalog": {
+      "get": {
+        "operationId": "catalog_api_v1_skus_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Catalog"
       }
     },
     "/api/v1/skus/{sku_id}": {
@@ -4042,16 +4118,6 @@
               "title": "Sku Id",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -4065,11 +4131,11 @@
           "required": true
         },
         "responses": {
-          "201": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CostRecord"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -4092,6 +4158,58 @@
           }
         ],
         "summary": "Append Cost"
+      }
+    },
+    "/api/v1/skus/{sku_id}/preview": {
+      "post": {
+        "operationId": "preview_api_v1_skus__sku_id__preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku_id",
+            "required": true,
+            "schema": {
+              "title": "Sku Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Trial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview"
       }
     },
     "/api/v1/skus/{sku_id}/quote": {

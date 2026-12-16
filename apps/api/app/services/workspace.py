@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 from math import ceil
 from decimal import Decimal
 
-from app.models.inventory import Warehouse, Sync
+from app.models.inventory import Warehouse
+from app.services.inventory import MINUTES, latest
 from app.models.operations import Campaign, Daily, OperationApproval, Position, Step, Store, Ticket
 from app.models.orders import Order
 from app.models.sku import Sku
@@ -140,4 +141,4 @@ def workspace(db, days, end):
                 urgentMinutes=URGENT_MINUTES, store=store.name if store else None, now=int(now.timestamp()*1000), end=end,
                 jobs=jobs, configs=configs, rows=rows, stock=stock, findings=findings, history=history,
                 late=sum(t.state == "超时" for t in tickets),
-                syncFailures=len(db.scalars(scoped(Sync).where(Sync.failures > 0)).all()))
+                syncFailures=sum(bool(log and log.failures) for log in (latest(db, s) for s in MINUTES)))

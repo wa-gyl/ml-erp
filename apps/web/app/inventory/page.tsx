@@ -1,4 +1,6 @@
 "use client"
+import { useOperations } from "@/components/local-operations"
+import LocalInventory from "./local"
 import StockTable from "./stock-table"
 import { stockRule } from "@/lib/insights/rules"
 import { defaultRules, safetyOf } from "@/lib/stock-health"
@@ -20,6 +22,10 @@ const columns = ["可用库存", "现有库存", "3 天", "7 天", "15 天", "30
 const tabs = ["SKU", "组合SKU", "商品分类", "库存状态", "SKU别名", "销售状态"]
 
 export default function Inventory() {
+  return useOperations() ? <LocalInventory /> : <DemoInventory />
+}
+
+function DemoInventory() {
   const path = usePathname()
   const [risk, setRisk] = useState("")
   useEffect(() => setRisk(new URLSearchParams(location.search).get("risk") || ""), [path])

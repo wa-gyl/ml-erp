@@ -61,14 +61,18 @@ def test_owner_scope_and_quote(context):
         assert client.get(f"{url}/{other.id}").status_code == 404
         assert other.id not in [s["id"] for s in client.get(url).json()]
     data = {"sku_code": uuid4().hex, "name": "contract"}
-    assert client.post(url, json=data, headers={"X-Owner-Approve":"false"}).status_code == 403
+    from app.models.operations import Store
+    from test_operations import apply
+    db.add(Store(**scope(), name="test", site="MLB", currency="BRL"))
+    db.commit()
     assert client.post(url, json={**data, "tenant_id": 2}).status_code == 422
     created = client.post(url, json=data)
-    assert created.status_code == 201
-    sku = f"{url}/{created.json()['id']}"
+    assert not client.get(url).json()
+    apply(client, created)
+    sku = f"{url}/{client.get(url).json()[0]['id']}"
     for weight in ("0.30", "0.35", "25.01"):
         cost = sample(weight).model_dump(mode="json")
-        assert client.post(sku + "/costs", json=cost).status_code == 201
+        apply(client, client.post(sku + "/costs", json=cost))
         result = client.post(sku + "/quote", json={})
         if weight == "25.01":
             assert result.status_code == 422

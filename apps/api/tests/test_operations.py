@@ -48,7 +48,7 @@ def test_seed_scope_and_approval(demo, monkeypatch):
     assert client.get(ROOT + "/stores").json()[0]["name"] == "HLSBRASIL"
     assert len(client.get("/api/v1/skus").json()) == 9
     for path, count in [("campaigns", 8), ("daily?days=60", 480), ("daily?days=7", 56),
-                        ("warehouses", 3), ("inventory", 10), ("orders", 28), ("tickets", 6)]:
+                        ("warehouses", 4), ("inventory", 10), ("orders", 28), ("tickets", 6)]:
         result = client.get(f"{ROOT}/{path}")
         assert result.status_code == 200 and len(result.json()) == count
     assert client.get(ROOT + "/advisor").json() == {"status": "未接入"}

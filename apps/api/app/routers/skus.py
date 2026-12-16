@@ -3,19 +3,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import Input, approved, owner
+from app.auth import Input
+from app.routers.integration import user
+from app.routers.operations import ApprovalView, submit
 from app.config import settings
 from app.db import session
 from app.models.m1 import SkuCost
-from app.models.operations import Audit
 from app.models.sku import Sku
-from app.scope import scope, scoped
+from app.scope import scoped
 from app.services.pricing import Cost, Target, quote
 
-router = APIRouter(prefix="/api/v1/skus", dependencies=[Depends(owner)])
+router = APIRouter(prefix="/api/v1/skus", dependencies=[Depends(user)])
 DB = Annotated[Session, Depends(session)]
 
 
@@ -41,17 +41,9 @@ def costs(sku_id):
     return scoped(SkuCost).filter_by(sku_id=sku_id).order_by(SkuCost.id.desc())
 
 
-@router.post("", status_code=201, dependencies=[Depends(approved)])
+@router.post("", status_code=202, response_model=ApprovalView)
 def create_sku(data: NewSku, db: DB):
-    sku = Sku(**scope(), **data.model_dump())
-    db.add(sku)
-    db.add(Audit(**scope(), actor="owner", action="sku.create", subject=data.sku_code, changes=data.model_dump()))
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(409, "SKU 编码已存在") from None
-    return sku
+    return submit(db, "sku", 0, "新增商品", data.model_dump())
 
 
 @router.get("")
@@ -59,19 +51,31 @@ def list_skus(db: DB):
     return db.scalars(scoped(Sku).order_by(Sku.id)).all()
 
 
+@router.get("/catalog")
+def catalog(db: DB):
+    latest = db.scalars(scoped(SkuCost).distinct(SkuCost.sku_id).order_by(SkuCost.sku_id, SkuCost.id.desc()))
+    costs = {c.sku_id: c for c in latest}
+    rows = []
+    for sku in db.scalars(scoped(Sku).order_by(Sku.id)):
+        cost = costs.get(sku.id)
+        fact = Cost.model_validate(cost, from_attributes=True) if cost else None
+        try:
+            result = quote(fact, Target(), settings.ML_FREE_SHIPPING_BRL) if fact else None
+            error = None
+        except ValueError as exc:
+            result, error = None, str(exc)
+        rows.append(dict(id=sku.id, sku=sku.sku_code, name=sku.name, cost=fact, quote=result, error=error))
+    return rows
+
+
 @router.get("/{sku_id}")
 def get_sku(sku=Depends(sku_or_404)):
     return sku
 
 
-@router.post("/{sku_id}/costs", status_code=201, dependencies=[Depends(approved)])
-def append_cost(data: Cost, db: DB, sku=Depends(sku_or_404)) -> CostRecord:
-    cost = SkuCost(**scope(), sku_id=sku.id, purchase_cny=data.purchase_cny,
-                   weight_kg=data.weight_kg, carton=data.carton.model_dump(mode="json"))
-    db.add(cost)
-    db.add(Audit(**scope(), actor="owner", action="sku.cost", subject=sku.sku_code, changes=data.model_dump(mode="json")))
-    db.commit()
-    return cost
+@router.post("/{sku_id}/costs", status_code=202, response_model=ApprovalView)
+def append_cost(data: Cost, db: DB, sku=Depends(sku_or_404)):
+    return submit(db, "cost", sku.id, "更新成本", data.model_dump(mode="json"))
 
 
 @router.get("/{sku_id}/costs")
@@ -86,5 +90,18 @@ def calculate(target: Target, db: DB, sku=Depends(sku_or_404)) -> dict:
         raise HTTPException(404, "尚未录入成本")
     try:
         return quote(Cost.model_validate(cost, from_attributes=True), target, settings.ML_FREE_SHIPPING_BRL)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+class Trial(Input):
+    cost: Cost
+    target: Target
+
+
+@router.post("/{sku_id}/preview")
+def preview(data: Trial, sku=Depends(sku_or_404)):
+    try:
+        return quote(data.cost, data.target, settings.ML_FREE_SHIPPING_BRL)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None

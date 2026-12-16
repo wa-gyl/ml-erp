@@ -71,6 +71,9 @@ class Position(Row, Base):
     warehouse_id = col(ForeignKey("warehouse.id"), nullable=False)
     available = col(Integer, nullable=False)
     transit = col(Integer, nullable=False)
+    capacity = col(Integer)
+    sales_7d = col(Integer)
+    platform_quantity = col(Integer)
     safety = col(Integer, nullable=False)
     mapped = col(Boolean, nullable=False)
     __table_args__ = (unique("sku_id", "warehouse_id"),)
@@ -90,6 +93,7 @@ class Ticket(Row, Base):
     state = col(Text, nullable=False)
     category = col(Text, nullable=False)
     message = col(Text, nullable=False)
+    note = col(Text)
     translation = col(Text, nullable=False)
 
 
@@ -109,6 +113,7 @@ class Audit(Row, Base):
 
 
 class OperationApproval(Row, Base):
+    execution_error = col(Text)
     __tablename__ = "operation_approval"
     kind = col(Text, nullable=False)
     key = col(BigInteger, nullable=False)

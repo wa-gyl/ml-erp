@@ -37,12 +37,24 @@ class Sources:
     wms: WarehouseMCP | None = None
 
 
+class ExecutionFailure(HTTPException):
+    """An attempted inventory operation whose failure must be audited."""
+
+
+def stock_limit(available, capacity, safety):
+    return min(available - safety, capacity)
+
+
+def low_threshold(position):
+    return max(2, position.safety)
+
+
 def merge(available, capacity, sales_7d, coverage_days, minimum=3):
     safety = max(
         int((Decimal(sales_7d) * coverage_days / 7).quantize(Decimal(1), rounding=ROUND_HALF_UP)),
         minimum,
     )
-    ceiling = min(available - safety, capacity)
+    ceiling = stock_limit(available, capacity, safety)
     return safety, ceiling, max(0, ceiling)
 
 
@@ -88,7 +100,7 @@ def matches(db, logs):
         yield None, None, None, sku
 
 
-def sync(db: Session, sources: Sources, source: str):
+def sync(db: Session, sources: Sources, source: str, *, commit=True):
     client = sources.platform if source == "platform" else sources.wms
     lock(db)
     previous = latest(db, source)
@@ -116,9 +128,9 @@ def sync(db: Session, sources: Sources, source: str):
         log.error = op.last_error = str(error)
         log.failures = (previous.failures if previous else 0) + 1
         op.status = "failed"
-        db.commit()
+        db.commit() if commit else db.flush()
         reason = "库存源未接入" if not client else f"库存同步失败 · {error}"
-        raise HTTPException(503, reason) from None
+        raise ExecutionFailure(503, reason) from None
 
     model = Listing if source == "platform" else Balance
     db.add_all(model(**scope(), sync_id=log.id, **row.model_dump()) for row in data)
@@ -141,7 +153,7 @@ def sync(db: Session, sources: Sources, source: str):
                 target=target,
             )
         )
-    db.commit()
+    db.commit() if commit else db.flush()
     return {"count": len(data)}
 
 
@@ -297,6 +309,11 @@ def validate_target(db, target):
     return mapping, PlatformStock.model_validate(listing, from_attributes=True)
 
 
+def push_key(mapping, target):
+    day = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    return f"{mapping.tenant_id}:{mapping.sku_id}:{mapping.warehouse_id}:{target.target}:{day}"
+
+
 def approve(db, sources, target_id, manual_confirmed, user):
     lock(db)
     if not sources.platform or not sources.wms:
@@ -307,8 +324,7 @@ def approve(db, sources, target_id, manual_confirmed, user):
     mapping, dto = validate_target(db, target)
     if dto.manual and not manual_confirmed:
         raise HTTPException(409, "平台库存已人工修改，需要再次确认")
-    day = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
-    key = f"{mapping.tenant_id}:{mapping.sku_id}:{mapping.warehouse_id}:{target.target}:{day}"
+    key = push_key(mapping, target)
     previous = db.scalar(scoped(StockOp).filter_by(key=key))
     if previous:
         return {"status": previous.status, "key": key}
@@ -327,7 +343,7 @@ def approve(db, sources, target_id, manual_confirmed, user):
     db.add(op)
     db.flush()
     db.add(Approval(**scope(), stock_op_id=op.id, approved_by=user, manual_confirmed=manual_confirmed))
-    db.commit()
+    db.flush()
 
     for attempt in range(1, 5):
         lock(db)
@@ -335,7 +351,7 @@ def approve(db, sources, target_id, manual_confirmed, user):
             validate_target(db, target)
         except HTTPException:
             op.status = out.status = "changed"
-            db.commit()
+            db.flush()
             raise
         out.attempts = attempt
         try:
@@ -344,18 +360,40 @@ def approve(db, sources, target_id, manual_confirmed, user):
             out.last_error = str(exc)
             if str(exc) in ("CHANGED", "INVALID_LINK"):
                 op.status = out.status = "invalid" if str(exc) == "INVALID_LINK" else "changed"
-                db.commit()
-                raise HTTPException(409, "链接或平台库存已变化，请重新同步并确认") from None
+                db.flush()
+                raise ExecutionFailure(409, "链接或平台库存已变化，请重新同步并确认") from None
             if attempt < 4:
-                db.commit()
+                db.flush()
                 continue
             op.status = out.status = "dead"
             op.trace_id = uuid4().hex
-            db.commit()
-            raise HTTPException(502, "库存推送失败，已进入死信", headers={"X-Trace-Id": op.trace_id})
+            db.flush()
+            raise ExecutionFailure(502, "库存推送失败，已进入死信", headers={"X-Trace-Id": op.trace_id})
         out.last_error = None
         op.status = out.status = "done" if observed == target.target else "unverified"
-        db.commit()
+        db.flush()
         if op.status == "unverified":
-            raise HTTPException(502, "推送未生效，请重新同步")
+            raise ExecutionFailure(502, "推送未生效，请重新同步")
         return {"status": op.status, "key": key}
+
+
+def local_sources(db):
+    """Local snapshots only. Unmatched positions never acquire a synthetic mapping."""
+    from app.models.operations import Position
+    from integrations.inventory.base import WarehouseStock
+    from integrations.inventory.fake import FakeInventoryMCP, FakeWarehouseMCP
+
+    warehouses = {w.id: w.code for w in db.scalars(scoped(Warehouse))}
+    positions = {(p.sku_id, p.warehouse_id): p for p in db.scalars(scoped(Position))}
+    platform, wms = [], []
+    for m in db.scalars(scoped(Mapping)):
+        p = positions.get((m.sku_id, m.warehouse_id))
+        if not p or not p.mapped or m.platform_id not in warehouses or m.warehouse_id not in warehouses:
+            continue
+        wms.append(WarehouseStock(depot=warehouses[m.warehouse_id], wms_sku=m.wms_sku,
+                                  available=p.available, transit=p.transit))
+        if None not in (p.capacity, p.sales_7d, p.platform_quantity):
+            platform.append(PlatformStock(depot=warehouses[m.platform_id], item=m.item, variant=m.variant,
+                                          quantity=p.platform_quantity, capacity=p.capacity, sales_7d=p.sales_7d,
+                                          active=True, manual=False, revision=str(p.id)))
+    return Sources(FakeInventoryMCP(platform), FakeWarehouseMCP(wms))

@@ -1,22 +1,14 @@
-from typing import Annotated, Literal
+from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import StrictBool
-from sqlalchemy.orm import Session
 
-from app.auth import Input, approved, owner
-from app.db import session
+from app.auth import Input
+from app.routers.integration import user
+from app.routers.operations import ApprovalView, Clients, DB, sources, submit
 from app.services import inventory
 
-router = APIRouter(prefix="/api/v1/inventory", dependencies=[Depends(owner)])
-DB = Annotated[Session, Depends(session)]
-
-
-def sources():
-    return inventory.Sources()
-
-
-Clients = Annotated[inventory.Sources, Depends(sources)]
+router = APIRouter(prefix="/api/v1/inventory", dependencies=[Depends(user)])
 
 
 class Decision(Input):
@@ -25,14 +17,15 @@ class Decision(Input):
 
 @router.get("")
 def overview(db: DB, clients: Clients):
-    return inventory.dashboard(db, clients)
+    return inventory.dashboard(db, clients or inventory.local_sources(db))
 
 
-@router.post("/sync/{source}")
-def sync(source: Literal["platform", "wms"], db: DB, clients: Clients):
-    return inventory.sync(db, clients, source)
+@router.post("/sync/{source}", status_code=202, response_model=ApprovalView)
+def sync(source: Literal["platform", "wms"], db: DB):
+    return submit(db, "sync", int(source == "wms"), "同步平台库存" if source == "platform" else "同步海外仓",
+                  {"source": source})
 
 
-@router.post("/targets/{target_id}/approve", dependencies=[Depends(approved)])
-def approve(target_id: int, decision: Decision, db: DB, clients: Clients, user=Depends(owner)):
-    return inventory.approve(db, clients, target_id, decision.manual_confirmed, user)
+@router.post("/targets/{target_id}/approve", status_code=202, response_model=ApprovalView)
+def approve(target_id: int, decision: Decision, db: DB):
+    return submit(db, "push", target_id, "更新模拟平台库存", decision.model_dump())

@@ -6,7 +6,7 @@ import type { Config, Daily, Change, Metrics } from "@/lib/ads"
 import type { Insight } from "@/lib/insights/rules"
 
 type Approval = {
-  id: number; subject: string; action: string; status: "pending" | "approved" | "rejected"
+  id: number; subject: string; action: string; status: "pending" | "approved" | "rejected"; execution_error: string|null
   before: Record<string, unknown>; after: Record<string, unknown>
   requested_by: string; decided_by: string; created_at: string; decided_at: string
 }
@@ -40,6 +40,7 @@ type Operations = Workspace & {
   period: Period
   range: (period: Period) => void
   submit: (kind: "campaign" | "order", key: number, action: string, value?: string, retry?: boolean) => Promise<string>
+  propose: (path:string, body:object, method?:string)=>Promise<string>
   strategy: (id:number, level:string, body:object)=>Promise<string>
   decide: (id: number, approve: boolean) => Promise<string>
   exit: () => void
@@ -47,7 +48,7 @@ type Operations = Workspace & {
 const Context = createContext<Operations | null>(null)
 export const useOperations = () => useContext(Context)
 
-async function request<T>(path: string, body?: object, signal?: AbortSignal, method = "POST"): Promise<T> {
+export async function request<T>(path: string, body?: object, signal?: AbortSignal, method = "POST"): Promise<T> {
   const response = await fetch("/api/v1/" + path, {
     cache: "no-store", signal,
     method: body ? method : "GET",
@@ -55,11 +56,11 @@ async function request<T>(path: string, body?: object, signal?: AbortSignal, met
     body: JSON.stringify(body),
   })
   const result = await response.json()
-  if (!response.ok) throw new Error(response.status === 401 ? (body ? "请核对登录凭证后重新登录" : "请使用 owner 账号登录本地 API") :
-    response.status < 500 ? result.message : "本地服务暂不可用，请稍后重试")
+  if (!response.ok) throw new Error((response.status === 401 ? (body ? "请核对登录凭证后重新登录" : "请使用 owner 账号登录本地 API") :
+    response.status < 500 ? result.message : "本地服务暂不可用，请稍后重试") + (result.trace_id ? " · trace_id " + result.trace_id : ""))
   return result
 }
-function message(error: unknown) {
+export function message(error: unknown) {
   return error instanceof Error && /[\u4e00-\u9fff]/.test(error.message) ? error.message : "连接失败，请检查本地 API 后重试"
 }
 
@@ -90,7 +91,7 @@ export function LocalOperations({children, exit}: {children: React.ReactNode; ex
 
   async function submit(path: string, body: object, method = "POST") {
     try {
-      await request("ops/" + path, body, undefined, method)
+      await request(path, body, undefined, method)
       reload(x => x + 1)
       return ""
     } catch (e) {
@@ -117,10 +118,10 @@ export function LocalOperations({children, exit}: {children: React.ReactNode; ex
       <button type="button" className="btn6" onClick={() => reload(x => x+1)}>重新读取</button>
     </form> : "正在读取店铺数据…"}
   </main>
-  return <Context.Provider value={{...data, exit, range,
+  return <Context.Provider value={{...data, exit, range, propose: submit,
     period: selected ?? {length:30, end:data.end, preset:30},
-    submit: (kind,key,action,value="",retry=false) => submit("approvals", {kind,key,action,value,retry}),
-    strategy: (id,level,body) => submit("campaigns/" + id + "/strategy/" + level, body, "PUT"),
-    decide: (id, approve) => submit("approvals/" + id + "/decision", {approve}),
+    submit: (kind,key,action,value="",retry=false) => submit("ops/approvals", {kind,key,action,value,retry}),
+    strategy: (id,level,body) => submit("ops/campaigns/" + id + "/strategy/" + level, body, "PUT"),
+    decide: (id, approve) => submit("ops/approvals/" + id + "/decision", {approve}),
   }}>{children}</Context.Provider>
 }
