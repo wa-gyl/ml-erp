@@ -1,6 +1,6 @@
 "use client"
 import Image from "next/image"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Languages, ClipboardList, MessageCircle, ClipboardCheck } from "lucide-react"
 import { Page, Empty } from "@/components/panel"
 import { Tabs } from "@/components/ops"
@@ -14,12 +14,18 @@ const products = readMock("products")
 type Edit = { state: string; agent: string; note: string }
 export default function Aftersales() {
   const [filter, set] = useState("全部")
+  const [order, setOrder] = useState("")
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.get("risk") === "late") set("超时")
+    setOrder(params.get("order") || "")
+  }, [])
   const [id, select] = useState("")
   const [edits, save] = useLocal<Partial<Record<string, Edit>>>("v5.tickets", {})
   const [draft, write] = useState<Record<string, string>>({})
   const rows = support.cases
     .map((t) => ({ ...t, agent: t.state === "待处理" ? "未分配" : "Loja BR", note: "", ...edits[t.id] }))
-    .filter((t) => filter === "全部" || t.state === filter)
+    .filter((t) => (!order || t.id === order) && (filter === "全部" || t.state === filter))
   const ticket = rows.find((t) => t.id === id) || rows[0]
   const p = ticket && products[ticket.product]
   const input = ticket ? (draft[ticket.id] ?? support.templates[0][1]) : ""
@@ -35,6 +41,14 @@ export default function Aftersales() {
   }
   return (
     <Page title="售后消息" actions={<span className="muted">Mercado Livre　/　巴西时间 · 模拟工单</span>}>
+      {order && (
+        <div className="mb-3">
+          订单 #{order}　
+          <button className="textLink" onClick={() => setOrder("")}>
+            清除订单筛选
+          </button>
+        </div>
+      )}
       <Tabs
         items={states}
         current={filter}

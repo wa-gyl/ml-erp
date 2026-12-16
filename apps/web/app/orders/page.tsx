@@ -1,443 +1,562 @@
 "use client"
-import { stages, nextAction, advance } from "@/lib/fulfillment"
+import { Suspense, useState } from "react"
+import { usePathname, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { authorized, names, pathFor, Key } from "@/lib/integrations"
-import { Filters } from "../tool-frame"
-import { OrderDetails, timestamp, countdown } from "@/components/order-table"
-import { useContext, useEffect, useState } from "react"
-import { usePathname } from "next/navigation"
 import Image from "next/image"
-import { Info, Clock3, ChevronDown, FileText, Printer, RotateCcw } from "lucide-react"
-import { Page, Empty } from "@/components/panel"
-import { Modal, Select } from "@/components/ops"
-import { useLocal } from "@/lib/local"
+import { ChevronRight, FileText, Printer, Truck, Download } from "lucide-react"
+import { RuleNote } from "@/components/rule-note"
+import { orderConclusion, urgentMinutes } from "@/lib/insights/rules"
+import { Job, useJobs, active, remaining, risks } from "@/lib/risk"
+import { brt, hint } from "@/lib/demo"
+import { queues } from "@/lib/bi-nav"
+import { Order, queueNames, queuePaths } from "@/lib/operations"
+import { stock } from "@/lib/stock-health"
+import { authorized, names, pathFor, Key } from "@/lib/integrations"
+import { advance, nextAction, next, block, stages } from "@/lib/fulfillment"
 import { product } from "@/lib/adapter"
-import { Order, orderList, queuePaths, queueNames } from "@/lib/operations"
+import { Drawer } from "@/components/panel"
+import { Modal } from "@/components/ops"
+import support from "@/mocks/support.json"
+import "./orders.css"
 
-const labels = ["平台", "店铺", "仓库", "包裹类型", "打印状态", "发票", "标签"]
-const options = [
-  ["Mercado Livre"],
-  ["HLSBRASIL"],
-  ["南美星 WMS", "Guarulhos WMS", "圣保罗自有仓"],
-  ["单件", "多件"],
-  ["已打印", "未打印"],
-  ["已开票", "未开票"],
-  ["Buffering", "加急", "标准", "优先"],
-]
-const restriction = "Buffering 订单在允许发货日前不可开票，请在 28/12/2026 同步订单后重试。"
-const templates = ["未开票订单", "未打印包裹", "优先处理"]
-const blank = labels.map(() => "")
-function fields(o: Order) {
-  return [
-    o.platform,
-    o.store,
-    o.warehouse,
-    o.qty > 1 ? "多件" : "单件",
-    o.printed ? "已打印" : "未打印",
-    o.invoiced ? "已开票" : "未开票",
-    o.tag,
-  ]
-}
-export default function Orders() {
-  const queue = queuePaths.indexOf(usePathname().split("/")[2] || "pending")
-  const [changes, setChanges] = useLocal<Record<string, Partial<Order>>>("p2.orders", {})
-  const { search: query, clear } = useContext(Filters)
-  const [detail, show] = useState<Order>()
-  useEffect(() => select([]), [query])
-  const [filters, setFilters] = useState(blank),
-    [template, setTemplate] = useState("")
-  const [selection, select] = useState<string[]>([]),
-    [message, note] = useState("")
-  const [more, menu] = useState<Order[]>([])
-  const [elapsed, tick] = useState(0)
-  useEffect(() => {
-    const start = Date.now()
-    const timer = setInterval(() => tick(Math.floor((Date.now() - start) / 1000)), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  const ids = query
+type Result = { id: string; reason: string; key?: Key }
+const status = (j: Job) =>
+  j.buffering ? "Buffering" : j.failure === "开票失败" ? j.failure : j.invoiced ? "已开票" : "未开票"
+const label = (j: Job) => (j.printed ? "已打印" : j.label ? "已取面单" : "待取面单")
+const batch = ["开票", "打单", "发货"]
+function Orders() {
+  const path = usePathname(),
+    params = useSearchParams()
+  const queue = queuePaths.indexOf(path.split("/")[2] || "")
+  const mode = params.get("risk") || ""
+  const risk = risks.indexOf(mode)
+
+  const focus = queue < 0 && !mode && !params.has("order")
+  const { jobs, counts, changes, save, base, now } = useJobs()
+  const [search, query] = useState(params.get("order") || ""),
+    [selection, select] = useState<string[]>([])
+  const [selected, show] = useState(""),
+    [move, choose] = useState(""),
+    [address, edit] = useState("")
+  const [busy, run] = useState(false),
+    [results, report] = useState<Result[]>([]),
+    [last, setLast] = useState("")
+  const [template, setTemplate] = useState("")
+  const [warehouse, filter] = useState("")
+  const picked = jobs.find((j) => j.id === selected)
+  const moving = jobs.find((j) => j.id === move)
+  const ids = search
+    .trim()
+    .toLowerCase()
     .split(/[,，]/)
-    .map((s) => s.trim())
+    .map((v) => v.trim())
     .filter(Boolean)
-  const all = orderList(changes)
-  const [assigning, assign] = useState<Order>()
-  const [warehouse, choose] = useState(options[2][0])
-  const [fail, simulate] = useState(false)
-  const rows = all.filter(
-    (o) =>
-      o.queue === queue &&
-      (!ids.length || ids.some((s) => [o.id, o.sku, o.name].some((val) => val.toLowerCase().includes(s)))) &&
-      filters.every((f, i) => !f || f === fields(o)[i]),
+  const rows = jobs.filter(
+    (j) =>
+      (queue === -1 ? active(j) : j.queue === queue) &&
+      (mode === "urgent"
+        ? j.urgent
+        : mode === "blocked"
+          ? !!j.reason
+          : risk >= 0
+            ? j.flags[risk]
+            : !focus || search || template || warehouse || j.urgent || !!j.reason) &&
+      (!warehouse || j.warehouse === warehouse) &&
+      (!template ||
+        (template === "有卡点" ? !!j.reason : template === "未开票" ? !j.invoiced : !j.printed)) &&
+      (!ids.length || ids.some((id) => [j.id, j.name, j.sku].join(" ").toLowerCase().includes(id))),
   )
-  const picked = rows.filter((o) => selection.includes(o.id))
-  function filter(next: string[]) {
-    requireAuth(undefined)
-    setFilters(next)
-    select([])
-    note("")
-  }
-  function apply(name: string) {
-    setTemplate(name)
-    const next = blank.slice()
-    if (name === templates[0]) next[5] = "未开票"
-    if (name === templates[1]) next[4] = "未打印"
-    if (name === templates[2]) next[6] = "优先"
-    filter(next)
-  }
-  const [required, requireAuth] = useState<Key>()
-  const [checking, check] = useState(false)
-  async function act(action: string, group: Order[]) {
-    if (checking) return
-    if (action === "3PL") action = "推仓"
-    requireAuth(undefined)
-    note("")
-    menu([])
-    const key =
-      action === "开票" ? "invoice" : action === "取面单" ? "ml" : action === "推仓" ? "warehouse" : null
-    if (key) {
-      check(true)
-      try {
-        if (!(await authorized(key))) {
-          requireAuth(key)
-          return
-        }
-      } catch {
-        note("无法读取设置，请稍后重试")
-        return
-      } finally {
-        check(false)
-      }
-    }
-    const updated = { ...changes }
-    let count = 0,
-      failedCount = 0
-    const at = new Date().toLocaleString("pt-BR", {
-      day: "2-digit",
-      month: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "America/Sao_Paulo",
-    })
-    for (const o of group) {
-      const patch = advance(o, action, warehouse)
-      if (!patch) continue
-      const failed = fail && !o.steps?.at(-1)?.failed && action !== "搁置" && action !== "恢复待分配"
-      updated[o.id] = {
-        ...changes[o.id],
-        ...(failed ? {} : patch),
-        steps: [...(o.steps || []), { action, at, failed }],
-      }
-      if (failed) failedCount++
-      count++
-    }
-    if (!count) {
-      note("请按流程处理，检查当前状态及平台限制")
+  const checked = rows.filter((x) => selection.includes(x.id))
+  const failed = results.filter((x) => x.reason)
+  const group =
+    queue >= 0
+      ? queueNames[queue]
+      : mode === "urgent"
+        ? "即将超时 / 已超时"
+        : mode === "blocked"
+          ? "异常卡点"
+          : focus
+            ? "优先处理"
+            : "全部待履约"
+  const current = queue < 0 ? rows[0]?.queue : queue
+  const patch = (j: Job, change: Partial<Order>, action: string) => ({
+    ...changes[j.id],
+    ...change,
+    steps: [...(j.steps || []), { action, at: brt(Date.now()), failed: false }],
+  })
+  async function perform(action: string, items: Job[], retry = false) {
+    if (busy || !items.length) return
+    if (!window.confirm("确认对 " + items.length + " 单" + (retry ? "重试" : "执行") + action + "？" + hint))
       return
+    run(true)
+    const key =
+      action === "开票"
+        ? "invoice"
+        : action === "取面单" || action === "打单"
+          ? "ml"
+          : action === "推仓"
+            ? "warehouse"
+            : undefined
+    const permitted = !key || (await authorized(key).catch(() => false))
+    const updated = { ...changes }
+    const result: Result[] = []
+    for (const j of items) {
+      const reason = block(j, action, retry)
+      if (reason) result.push({ id: j.id, reason })
+      else if (key && !permitted)
+        result.push({ id: j.id, reason: "请先在设置里完成 " + names[key] + " 授权", key })
+      else {
+        updated[j.id] = patch(j, { ...advance(j, action), failure: "" }, action)
+        result.push({ id: j.id, reason: "" })
+      }
     }
-    setChanges(updated)
-    simulate(false)
+    for (const r of result.filter((x) => x.reason)) {
+      const j = items.find((x) => x.id === r.id)!
+      updated[j.id] = {
+        ...changes[j.id],
+        steps: [...(j.steps || []), { at: brt(Date.now()), action: action + " · " + r.reason, failed: true }],
+      }
+    }
+    save(updated)
+    setLast(action)
+    report(result)
     select([])
-    note(
-      failedCount
-        ? "模拟失败，请点击重试"
-        : action +
-            "完成 " +
-            count +
-            " 单" +
-            (action === "分仓" ? " · 请到分配结果查看任务" : "") +
-            (group.length > count ? "，其余订单不符合条件" : ""),
+    run(false)
+  }
+  function remedy(j: Job) {
+    const { button } = j
+    if (button === "去配对")
+      return (
+        <Link className="link6" href="/pricing/mapping">
+          {button}
+        </Link>
+      )
+    function handle() {
+      switch (button) {
+        case "等待放行":
+          return show(j.id)
+        case "补地址":
+          return edit(j.id)
+        case "改仓":
+        case "分仓":
+          return choose(j.id)
+        default:
+          return perform(nextAction(j), [j], button === "重试")
+      }
+    }
+    return (
+      <button className="link6" disabled={busy} onClick={handle}>
+        {button}
+      </button>
     )
   }
-  function run(o: Order) {
-    const previous = o.steps?.at(-1)
-    const action = previous?.failed ? previous.action : nextAction(o)
-    if (action === "分仓") {
-      choose(o.warehouse)
-      assign(o)
-    } else if (action) void act(action, [o])
-    else show(o)
-  }
+  if (!base) return <div className="p-6">正在核对订单…</div>
   return (
-    <Page
-      title={queueNames[queue] + "订单"}
-      actions={<span className="muted">HLSBRASIL　 /　共 {rows.length} 单</span>}
-    >
-      <section className="panel dispatch">
-        <div>
-          <strong>分仓到发货</strong>
-          <span>模拟作业 · 巴西时间</span>
-          <label>
-            <input type="checkbox" checked={fail} onChange={(e) => simulate(e.target.checked)} />
-            模拟下一次失败
-          </label>
-        </div>
-        <ol aria-label="作业进度">
-          {stages.map((q, i) => (
-            <li key={q} aria-current={queue === q ? "step" : undefined}>
-              <i>{i + 1}</i>
-              <div>
-                <b>
-                  {queueNames[q]} · {all.filter((x) => x.queue === q).length}
-                </b>
-                <small>
-                  {
-                    [
-                      "选择仓库",
-                      "生成任务 / 推仓",
-                      "开具发票",
-                      "取面单 / 打印",
-                      "确认出库",
-                      "确认揽收",
-                      "已揽收",
-                    ][i]
-                  }
-                </small>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-      {assigning && (
-        <Modal title="分仓 · 生成推仓任务" close={() => assign(undefined)}>
-          <div className="formBody">
-            <p>
-              {assigning.id} · {assigning.sku}
-            </p>
-            <label>
-              选择仓库　
-              <select className="border p-2" value={warehouse} onChange={(e) => choose(e.target.value)}>
-                {options[2].map((w) => (
-                  <option key={w}>{w}</option>
-                ))}
-              </select>
-            </label>
-            <footer>
-              <button
-                className="primary"
-                onClick={() => {
-                  void act("分仓", [assigning])
-                  assign(undefined)
-                }}
-              >
-                确认分仓
-              </button>
-            </footer>
-          </div>
-        </Modal>
-      )}
-      <section className="panel orderFilters">
-        <div>
-          {labels.map((label, i) => (
-            <Select
-              key={label}
-              label={label}
-              items={options[i]}
-              value={filters[i]}
-              set={(v) => {
-                setTemplate("")
-                filter(filters.map((s, j) => (i === j ? v : s)))
-              }}
-            />
-          ))}
-          <Select label="筛选模板" items={templates} value={template} set={apply} />
-          <button
-            className="textLink"
-            onClick={() => {
-              apply("")
-              clear()
-            }}
-          >
-            <RotateCcw size={14} />
-            重置
-          </button>
-        </div>
-      </section>
-      <div className="notice limit">
-        <Info size={16} />
-        <b>平台限制说明</b>
-        {restriction}
+    <main className="desk orders6">
+      <div className="title6">
+        <h1>订单履约</h1>
+        <small>巴西时间 UTC−3 · {urgentMinutes / 60} 小时内到期视为紧急</small>
+        <Link className="link6 push6" href={focus ? "/orders?risk=all" : "/orders"}>
+          {focus ? "查看全部待履约" : "返回优先处理"}
+        </Link>
       </div>
-      {required && (
-        <div className="notice limit" role="alert">
-          <Info size={16} />
-          请先在设置里完成 {names[required]} 授权
-          <Link className="textLink" href={pathFor(required)}>
-            前往设置 →
+      <RuleNote text={orderConclusion(rows)} items={rows.flatMap((j) => j.findings)} />
+      <div className="risk6">
+        {(
+          [
+            [risks[0], "今天要发", counts[0]],
+            ["urgent", "即将超时 / 已超时", counts[1] + counts[2]],
+            ["blocked", "异常卡点", jobs.filter((j) => active(j) && j.reason).length],
+          ] as const
+        ).map(([key, title, count]) => (
+          <Link key={key} aria-current={mode === key} href={mode === key ? "/orders" : "/orders?risk=" + key}>
+            {title}
+            <strong>{count}</strong>
           </Link>
+        ))}
+      </div>
+      <details className="box6">
+        <summary>
+          {current === undefined
+            ? "履约流程"
+            : (queue < 0 ? "首单 · " : "") +
+              queueNames[current] +
+              " → " +
+              (rows[0] ? rows[0].button : next[current])}
+          　·　展开七步流程
+        </summary>
+        <div className="flow6">
+          {" "}
+          {stages.map((q, i) => (
+            <Link key={q} href={queues[q][1]} aria-current={queue === q}>
+              <span>{i + 1}</span>
+              <div>
+                {queueNames[q]} · {jobs.filter((j) => j.queue === q).length}
+                <small>下一步 · {next[q]}</small>
+              </div>
+              {i < 6 && <ChevronRight size={13} />}
+            </Link>
+          ))}
         </div>
-      )}
-      <section className="panel orderPanel">
-        <div className="tools">
-          <strong>
-            {queueNames[queue]} · {rows.length}
-          </strong>
-          <span className="muted">已选 {picked.length} 单</span>
-          <button className="outlineBtn" disabled={!picked.length} onClick={() => act("开票", picked)}>
-            <FileText size={15} />
-            批量开票
-          </button>
-          <button className="outlineBtn" disabled={!picked.length} onClick={() => act("打印", picked)}>
-            <Printer size={15} />
-            批量打印
-          </button>
-          <button className="outlineBtn" disabled={!picked.length} onClick={() => menu(picked)}>
-            更多操作
-            <ChevronDown size={14} />
-          </button>
-          <span className="muted ml-auto" role="status">
-            {message || "仅模拟操作"}
-          </span>
+      </details>
+      <section className="box6">
+        <div className="row6 cap6">
+          <h2>{risk >= 0 ? risks[risk] : group}</h2>
+
+          <input
+            type="search"
+            className="push6"
+            aria-label="搜索订单"
+            value={search}
+            onChange={(e) => query(e.target.value)}
+            placeholder="订单号（逗号分隔）、SKU、买家"
+          />
+          <select aria-label="仓库" value={warehouse} onChange={(e) => filter(e.target.value)}>
+            <option value="">全部仓库</option>
+            {Array.from(new Set(stock.map((x) => x.warehouse))).map((w) => (
+              <option key={w}>{w}</option>
+            ))}
+          </select>
+          <select aria-label="筛选模板" value={template} onChange={(e) => setTemplate(e.target.value)}>
+            <option value="">筛选模板</option>
+            {["有卡点", "未开票", "未打印"].map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
         </div>
-        <table className="gridtable orders">
-          <thead>
-            <tr>
-              <th>
-                <input
-                  type="checkbox"
-                  aria-label="全选订单"
-                  checked={rows.length > 0 && picked.length === rows.length}
-                  onChange={(e) => select(e.target.checked ? rows.map((o) => o.id) : [])}
-                />
-              </th>
-              {[
-                "产品 / 变体",
-                "金额 (R$)",
-                "收件人",
-                "平台订单号",
-                "下单 / 付款",
-                "剩余发货",
-                "物流方式",
-                "状态",
-                "操作",
-              ].map((s) => (
-                <th key={s}>{s}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((o) => {
-              const step = o.steps?.at(-1)
-              const next = nextAction(o)
-              const retry = step?.failed
+        {(checked.length > 0 || busy) && (
+          <div className="row6 bulk6">
+            <span>已选 {checked.length} 单</span>
+            {batch.map((a, i) => {
+              const Icon = [FileText, Printer, Truck][i]
               return (
-                <tr key={o.id}>
+                <button
+                  className="btn6"
+                  key={a}
+                  disabled={busy || !checked.length}
+                  onClick={() => perform(a, checked)}
+                >
+                  <Icon size={14} />
+                  批量{a}
+                </button>
+              )
+            })}
+            <small className="push6">按截止时间升序 · 逐单校验库存、配对、地址及授权</small>
+          </div>
+        )}
+        {!!results.length && (
+          <div className="result6" role="status">
+            <div className="row6">
+              <b>{last}结果</b>
+              {!failed.length && <small>已完成</small>}
+              {failed.length > 0 && <b className="red6">失败 {failed.length}</b>}
+              {failed.length > 0 && (
+                <button
+                  className="link6"
+                  disabled={busy}
+                  onClick={() =>
+                    perform(
+                      last,
+                      jobs.filter((j) => failed.some((f) => f.id === j.id)),
+                      true,
+                    )
+                  }
+                >
+                  重试失败项
+                </button>
+              )}
+              <button className="push6 link6" onClick={() => report([])}>
+                收起
+              </button>
+            </div>
+            {failed.map((r) => {
+              const j = jobs.find((x) => x.id === r.id)!
+              return (
+                <div key={r.id} className="row6">
+                  {r.id}　{r.reason}
+                  {r.key ? (
+                    <Link className="link6" href={pathFor(r.key)}>
+                      前往设置 →
+                    </Link>
+                  ) : (
+                    r.reason && (
+                      <>
+                        <button className="link6" onClick={() => perform(last, [j], true)}>
+                          重新校验
+                        </button>
+                        {j.reason && !j.failure && remedy(j)}
+                      </>
+                    )
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+        <div className="scroll6">
+          <table className="jobTable">
+            <thead>
+              <tr>
+                <th>
+                  <input
+                    aria-label="全选订单"
+                    type="checkbox"
+                    checked={!!rows.length && checked.length === rows.length}
+                    onChange={(e) => select(e.target.checked ? rows.map((j) => j.id) : [])}
+                  />
+                </th>
+                {["订单号", "商品 · SKU", "剩余时间", "卡点", "下一步"].map((t) => (
+                  <th key={t}>{t}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((j) => (
+                <tr key={j.id}>
                   <td>
                     <input
+                      aria-label={j.id}
                       type="checkbox"
-                      aria-label={o.id}
-                      checked={selection.includes(o.id)}
+                      checked={selection.includes(j.id)}
                       onChange={(e) =>
                         select(
-                          e.target.checked ? [...selection, o.id] : selection.filter((id) => id !== o.id),
+                          e.target.checked ? [...selection, j.id] : selection.filter((id) => id !== j.id),
                         )
                       }
                     />
                   </td>
                   <td>
-                    <button className="orderProduct" onClick={() => show(o)} title={product(o.sku).name}>
-                      <Image
-                        alt=""
-                        src={"/products/" + product(o.sku).photo + ".jpg"}
-                        width={23}
-                        height={23}
-                        unoptimized
-                      />
-                      {o.sku} · {o.variant}
+                    <button className="link6" onClick={() => show(j.id)}>
+                      {j.id}
                     </button>
                   </td>
-                  <td title={o.price.toFixed(2) + " × " + o.qty}>{(o.price * o.qty).toFixed(2)}</td>
-                  <td title={o.city}>{o.name}</td>
                   <td>
-                    <button className="idLink" onClick={() => show(o)}>
-                      {o.id}
-                    </button>{" "}
-                    <span
-                      className={"flag " + (o.tag === "Buffering" ? "hold" : o.tag === "加急" ? "loss" : "")}
-                    >
-                      {o.tag}
-                    </span>
+                    {product(j.sku).name}
+                    <small>
+                      {j.sku} × {j.qty}
+                    </small>
                   </td>
-                  <td title={timestamp(o.paid + 3) + " / " + timestamp(o.paid)}>
-                    {timestamp(o.paid + 3).slice(-5)} / {timestamp(o.paid).slice(-5)}
+                  <td className={active(j) && j.urgent ? (j.minutes <= 0 ? "red6" : "orange6") : "dim6"}>
+                    {active(j) ? remaining(j) : queueNames[j.queue]}
+                  </td>
+                  <td className={active(j) && j.reason ? "red6" : "dim6"}>
+                    {active(j) && j.reason ? (j.failure === "推仓失败" ? "推仓失败" : j.reason) : "—"}
                   </td>
                   <td>
-                    {queue === 5 ? (
-                      "—"
-                    ) : (
-                      <div className={"timer " + (o.deadline - elapsed < 21600 ? "loss" : "")}>
-                        <Clock3 size={13} />
-                        {countdown(o.deadline - elapsed)}
-                      </div>
+                    {" "}
+                    {active(j) && remedy(j)}
+                    {j.queue === 6 && (
+                      <button
+                        className="link6"
+                        onClick={() =>
+                          window.confirm("确认恢复待分配？" + hint) &&
+                          save({ ...changes, [j.id]: patch(j, { queue: 0 }, "恢复待分配") })
+                        }
+                      >
+                        恢复
+                      </button>
+                    )}{" "}
+                    {j.queue === 5 && (
+                      <button className="link6" onClick={() => show(j.id)}>
+                        详情
+                      </button>
                     )}
                   </td>
-                  <td title={o.agency ? "Mercado Envios Agências · 网点揽件" : o.warehouse}>
-                    {o.task ? o.warehouse : o.agency ? "网点揽件" : "3PL"}
-                    {o.task && <small>{o.task}</small>}
-                  </td>
-                  <td>
-                    <span className="orderState" data-state={step?.failed ? "失败" : queueNames[o.queue]}>
-                      {step?.failed
-                        ? step.action + "失败"
-                        : queue === 4
-                          ? "已出库"
-                          : queue === 5
-                            ? "已揽收"
-                            : queue === 3 && o.label
-                              ? "已取面单"
-                              : queueNames[o.queue]}
-                    </span>
-                    <small>{step?.at || timestamp(o.paid)}</small>
-                  </td>
-                  <td>
-                    <div className="orderActions">
-                      <button
-                        className={retry ? "loss" : "textLink"}
-                        disabled={checking || (next === "开票" && o.tag === "Buffering")}
-                        title={next === "开票" && o.tag === "Buffering" ? restriction : undefined}
-                        onClick={() => run(o)}
-                      >
-                        {retry ? "重试" : next || "详情"}
-                      </button>
-                      {next !== "开票" && !o.invoiced && ![0, 7, 6].includes(queue) && (
-                        <button
-                          disabled={o.tag === "Buffering"}
-                          title={o.tag === "Buffering" ? restriction : undefined}
-                          onClick={() => act("开票", [o])}
-                        >
-                          开票
-                        </button>
-                      )}
-
-                      {queue !== 5 && (
-                        <button onClick={() => menu([o])}>
-                          更多
-                          <ChevronDown size={12} />
-                        </button>
-                      )}
-                    </div>
-                  </td>
                 </tr>
-              )
-            })}
-          </tbody>
-        </table>
-        {!rows.length && <Empty label="暂无匹配订单" />}
-      </section>
-      {detail && <OrderDetails order={detail} elapsed={elapsed} close={() => show(undefined)} />}
-      {!!more.length && (
-        <Modal title={"订单操作 · " + more.length + " 单"} close={() => menu([])}>
-          <div className="formBody">
-            <p>仅更新本地模拟订单，不会调用物流、税务或打印服务。</p>
-            <footer>
-              {(queue === 6 ? ["恢复待分配"] : ["取面单", "推仓", "打印", "3PL", "搁置"]).map((a) => (
-                <button className="outlineBtn" key={a} onClick={() => act(a, more)}>
-                  {a}
-                </button>
               ))}
-            </footer>
+            </tbody>
+          </table>
+        </div>
+        {!rows.length && (
+          <div className="empty6">
+            暂无订单 ·{" "}
+            {search || template || warehouse
+              ? "没有匹配当前条件的订单，请调整筛选"
+              : risk >= 0
+                ? "当前没有命中该风险的订单"
+                : "该节点已处理完毕或上一步尚未完成"}
+          </div>
+        )}
+      </section>
+      {moving && (
+        <Modal title="选择仓库 · 核对库存" close={() => choose("")}>
+          <div className="formBody">
+            {stock
+              .filter((x) => x.sku === moving.sku)
+              .map((x) => (
+                <div className="row6" key={x.warehouse}>
+                  {x.warehouse} · 可用 {x.available} / 需 {moving.qty}
+                  <button
+                    className="btn6 blue6 push6"
+                    disabled={x.available < moving.qty}
+                    onClick={() => {
+                      save({
+                        ...changes,
+                        [moving.id]: patch(
+                          moving,
+                          {
+                            queue: 7,
+                            warehouse: x.warehouse,
+                            task: "WH-" + moving.id.slice(-8),
+                            failure: "",
+                            pushed: false,
+                            printed: false,
+                            label: false,
+                          },
+                          "分仓",
+                        ),
+                      })
+                      choose("")
+                      report([])
+                    }}
+                  >
+                    确认分仓
+                  </button>
+                </div>
+              ))}
+            <Link className="link6" href="/inventory/overview?risk=low">
+              查看缺货与补货需求 →
+            </Link>
           </div>
         </Modal>
       )}
-    </Page>
+      {address && (
+        <Modal title="补充收件地址" close={() => edit("")}>
+          <form
+            className="formBody"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const line = String(new FormData(e.currentTarget).get("line")).trim()
+              if (!line) return
+              const j = jobs.find((x) => x.id === address)!
+              save({ ...changes, [address]: patch(j, { addressMissing: false, street: line }, "补地址") })
+              edit("")
+              report([])
+            }}
+          >
+            <input required name="line" placeholder="模拟街道、门牌号" />
+            <button className="btn6 blue6">保存地址</button>
+          </form>
+        </Modal>
+      )}
+      {picked && (
+        <OrderDrawer
+          job={picked}
+          close={() => show("")}
+          move={() => {
+            show("")
+            choose(picked.id)
+          }}
+          hold={() => {
+            if (!window.confirm("确认搁置该订单？" + hint)) return
+            save({ ...changes, [picked.id]: patch(picked, { queue: 6 }, "搁置") })
+            show("")
+          }}
+        />
+      )}
+    </main>
+  )
+}
+function OrderDrawer({
+  job: j,
+  close,
+  move,
+  hold,
+}: {
+  job: Job
+  close: () => void
+  move: () => void
+  hold: () => void
+}) {
+  const ticket = support.cases.find((t) => t.id === j.id)
+  const item = product(j.sku)
+  const file =
+    "模拟 NF-e · 非有效发票\n订单 " +
+    j.id +
+    "\n" +
+    j.sku +
+    " x " +
+    j.qty +
+    "\nBRL " +
+    (j.qty * j.price).toFixed(2)
+  return (
+    <Drawer title={"订单详情 · " + j.id} close={close}>
+      <div className="sheetBody">
+        <div className="row6">
+          <Image src={"/products/" + item.photo + ".jpg"} alt={item.name} width={48} height={48} />
+          <div>
+            <b>{item.name}</b>
+            <small>
+              {j.sku} · {j.variant} × {j.qty}
+            </small>
+          </div>
+          <b className="push6">R$ {(j.price * j.qty).toFixed(2)}</b>
+        </div>
+        <div className="notice6">
+          <b>{active(j) ? remaining(j) : queueNames[j.queue]}</b>　截止 {brt(j.deadlineAt)} BRT
+          <br />
+          {active(j) && j.reason ? "卡点 · " + j.reason : ""}
+          {j.findings.length > 0 && <small>规则 · {j.findings.map((f) => f.message).join(" / ")}</small>}
+          {j.buffering && <p>平台允许发货时间 {brt(j.allowed)}，今日只能等待。</p>}
+        </div>
+        <h2>物流节点 · {j.logistics}</h2>
+        <div>
+          {j.name}　{j.city}　{j.addressMissing ? "地址待补齐" : j.street}
+        </div>
+        <div>
+          预计送达　{j.eta || "接口未接入"}　·　{ticket?.shipping || queueNames[j.queue]}
+        </div>
+        <div>
+          分仓结果　{j.queue === 0 ? "未分配" : j.warehouse}　{j.task}　库存 {j.available} / {j.qty}
+        </div>
+        <div className="flow6 row6">
+          {stages.map((q, i) => (
+            <span className={stages.indexOf(j.queue) >= i ? "pill6" : "dim6"} key={q}>
+              {queueNames[q]}
+            </span>
+          ))}
+        </div>
+        {j.steps?.map((x, i) => (
+          <div key={i}>
+            {x.at}　{x.action} · {x.failed ? "失败" : "完成"}
+          </div>
+        ))}
+        <div className="row6">
+          <h2>NF-e · {status(j)}</h2>
+          {j.invoiced && (
+            <a
+              className="link6"
+              download={"NF-e-mock-" + j.id + ".txt"}
+              href={"data:text/plain;charset=utf-8," + encodeURIComponent(file)}
+            >
+              <Download size={14} className="inline" /> 下载模拟发票
+            </a>
+          )}
+          <span className="push6">{label(j)}</span>
+        </div>
+        <h2>关联售后</h2>
+        <Link className="link6" href={"/aftersales?order=" + j.id}>
+          {ticket ? ticket.type + " · " + ticket.request : "查看此订单的售后工单"} →
+        </Link>
+        {active(j) && (
+          <div className="row6">
+            <button className="btn6" onClick={move}>
+              改仓
+            </button>
+            <button className="btn6" onClick={hold}>
+              搁置
+            </button>
+            <small>{hint}</small>
+          </div>
+        )}
+      </div>
+    </Drawer>
+  )
+}
+export default function OrdersPage() {
+  return (
+    <Suspense fallback={null}>
+      <Orders />
+    </Suspense>
   )
 }

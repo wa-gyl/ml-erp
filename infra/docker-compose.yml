@@ -30,6 +30,7 @@ services:
   api:
     build: ../apps/api
     env_file: ../.env
+    volumes: ["../apps/web/mocks:/app/demo:ro"]
     depends_on:
       postgres:
         condition: service_healthy

@@ -10,6 +10,7 @@ from app.auth import Input, approved, owner
 from app.config import settings
 from app.db import session
 from app.models.m1 import SkuCost
+from app.models.operations import Audit
 from app.models.sku import Sku
 from app.scope import scope, scoped
 from app.services.pricing import Cost, Target, quote
@@ -44,6 +45,7 @@ def costs(sku_id):
 def create_sku(data: NewSku, db: DB):
     sku = Sku(**scope(), **data.model_dump())
     db.add(sku)
+    db.add(Audit(**scope(), actor="owner", action="sku.create", subject=data.sku_code, changes=data.model_dump()))
     try:
         db.commit()
     except IntegrityError:
@@ -67,6 +69,7 @@ def append_cost(data: Cost, db: DB, sku=Depends(sku_or_404)) -> CostRecord:
     cost = SkuCost(**scope(), sku_id=sku.id, purchase_cny=data.purchase_cny,
                    weight_kg=data.weight_kg, carton=data.carton.model_dump(mode="json"))
     db.add(cost)
+    db.add(Audit(**scope(), actor="owner", action="sku.cost", subject=sku.sku_code, changes=data.model_dump(mode="json")))
     db.commit()
     return cost
 

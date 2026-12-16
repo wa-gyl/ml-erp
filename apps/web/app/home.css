@@ -1,0 +1,9 @@
+.actionTiles{margin:18px 0 12px;background:white;border:1px solid var(--line);border-radius:6px}
+.actionTiles a{padding:22px 24px;display:flex;gap:18px;align-items:center}
+.actionTiles a+a{border-top:1px solid var(--line)}
+.actionTiles a:hover{background:#f8faff}
+.actionTiles svg:first-child,.actionTiles strong{color:#b2601e}
+.actionTiles a:first-child :is(strong,svg:first-child){color:#ba4339}
+.actionTiles strong{margin-left:auto;font-size:24px}
+.actionTiles b{font-size:15px}
+.actionTiles small{margin-top:4px}

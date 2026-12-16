@@ -1,6 +1,8 @@
 "use client"
 import StockTable from "./stock-table"
-import { useState } from "react"
+import { stockRule } from "@/lib/insights/rules"
+import { defaultRules, safetyOf } from "@/lib/stock-health"
+import { useState, useEffect } from "react"
 import { usePathname } from "next/navigation"
 import { Columns3, Settings2, Info, Warehouse, RefreshCw, TriangleAlert } from "lucide-react"
 import { Page, Empty } from "@/components/panel"
@@ -13,12 +15,14 @@ import ProductInfo from "@/components/product"
 
 const stock = readMock("stock")
 const warehouses = Array.from(new Set(stock.map((s) => s.warehouse)))
-const defaults = Object.fromEntries(warehouses.map((name) => [name, { days: 14, min: 3 }]))
+const defaults = defaultRules
 const columns = ["可用库存", "现有库存", "3 天", "7 天", "15 天", "30 天", "目标挂载", "安全库存"]
 const tabs = ["SKU", "组合SKU", "商品分类", "库存状态", "SKU别名", "销售状态"]
 
 export default function Inventory() {
   const path = usePathname()
+  const [risk, setRisk] = useState("")
+  useEffect(() => setRisk(new URLSearchParams(location.search).get("risk") || ""), [path])
   const [tab, switchTab] = useState("SKU"),
     [warehouse, setWarehouse] = useState("全部"),
     [search, query] = useState("")
@@ -30,13 +34,12 @@ export default function Inventory() {
   const [modal, show] = useState("")
   const [sync, setSync] = useState<Record<string, string>>({})
   const rows = stock.map((r) => {
-    const policy = rules[r.warehouse],
-      p = product(r.sku)
-    const safety = Math.max(Math.round((r.sales[1] * policy.days) / 7), policy.min)
+    const p = product(r.sku)
+    const safety = safetyOf(r, rules)
     const link = links.find((l) => l.source === r.warehouse && l.unit === r.unit)
     const mapped = link && pairState(link, links) === "已配对"
     const target = mapped ? Math.max(0, Math.min(r.available - safety, r.capacity)) : null
-    const low = r.available < safety
+    const low = !!stockRule(r.sku, r.warehouse, r.available, safety)
     const status = !r.available ? "缺货" : low ? "待补货" : "充足"
     const type = r.warehouse.endsWith("自有仓") ? "自有仓" : "三方仓"
     return {
@@ -101,7 +104,13 @@ export default function Inventory() {
             </div>
             <section className="panel stockRisk">
               <h2>
-                库存分析 <small>各仓 SKU · 可用库存与安全库存对比，在途不计入可售</small>
+                库存分析{" "}
+                {risk === "low" && (
+                  <button className="textLink" onClick={() => setRisk("")}>
+                    缺货 / 低库存 ×
+                  </button>
+                )}
+                <small>各仓 SKU · 可用库存与安全库存对比，在途不计入可售</small>
               </h2>
               <table className="gridtable">
                 <thead>
@@ -112,36 +121,38 @@ export default function Inventory() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => {
-                    const ratio = r.safety ? Math.round((100 * r.available) / r.safety) : null
-                    return (
-                      <tr key={r.warehouse + r.sku}>
-                        <td>{r.sku}</td>
-                        <td>{r.warehouse}</td>
-                        <td>{r.available}</td>
-                        <td>{r.safety}</td>
-                        <td>{r.transit}</td>
-                        <td>
-                          <div className="stockBar">
-                            <div>
-                              <i
-                                style={{
-                                  width: Math.min(ratio ?? 0, 100) + "%",
-                                  background: r.low ? "#e7a33b" : "#4888fc",
-                                }}
-                              />
+                  {rows
+                    .filter((r) => risk !== "low" || r.low)
+                    .map((r) => {
+                      const ratio = r.safety ? Math.round((100 * r.available) / r.safety) : null
+                      return (
+                        <tr key={r.warehouse + r.sku}>
+                          <td>{r.sku}</td>
+                          <td>{r.warehouse}</td>
+                          <td>{r.available}</td>
+                          <td>{r.safety}</td>
+                          <td>{r.transit}</td>
+                          <td>
+                            <div className="stockBar">
+                              <div>
+                                <i
+                                  style={{
+                                    width: Math.min(ratio ?? 0, 100) + "%",
+                                    background: r.low ? "#e7a33b" : "#4888fc",
+                                  }}
+                                />
+                              </div>
+                              {ratio === null ? "—" : ratio + "%"}
                             </div>
-                            {ratio === null ? "—" : ratio + "%"}
-                          </div>
-                        </td>
-                        <td>
-                          <span className={"badge " + (!r.available ? "red" : r.low ? "amber" : "")}>
-                            {r.status}
-                          </span>
-                        </td>
-                      </tr>
-                    )
-                  })}
+                          </td>
+                          <td>
+                            <span className={"badge " + (!r.available ? "red" : r.low ? "amber" : "")}>
+                              {r.status}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
                 </tbody>
               </table>
             </section>
@@ -167,16 +178,25 @@ export default function Inventory() {
                 </section>
               ))}
             </div>
-            <h2 className="my-6">异常清单</h2>
+            <h2 className="my-6">
+              异常清单{" "}
+              {risk === "sync" && (
+                <button className="textLink" onClick={() => setRisk("")}>
+                  同步失败 ×
+                </button>
+              )}
+            </h2>
             <div className="panel">
-              {readMock("workbench").issues.map(([label, desc, id, reason]) => (
-                <details key={label} className="syncIssue">
-                  <summary>
-                    {label} · {desc}　{id}
-                  </summary>
-                  {reason}
-                </details>
-              ))}
+              {readMock("workbench")
+                .issues.filter((x) => risk !== "sync" || x[1].includes("同步失败"))
+                .map(([label, desc, id, reason]) => (
+                  <details key={label} className="syncIssue">
+                    <summary>
+                      {label} · {desc}　{id}
+                    </summary>
+                    {reason}
+                  </details>
+                ))}
             </div>
           </>
         ) : (
