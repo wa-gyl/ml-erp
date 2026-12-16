@@ -63,7 +63,7 @@ def catalog(db: DB):
             error = None
         except ValueError as exc:
             result, error = None, str(exc)
-        rows.append(dict(id=sku.id, sku=sku.sku_code, name=sku.name, cost=fact, quote=result, error=error))
+        rows.append(dict(id=sku.id, sku=sku.sku_code, name=sku.name, ncm=sku.ncm, ncm_review=sku.ncm_review, cost=fact, quote=result, error=error))
     return rows
 
 

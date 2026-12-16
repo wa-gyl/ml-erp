@@ -1,4 +1,6 @@
 "use client"
+import { useOperations } from "@/components/local-operations"
+import LocalMapping from "./local-mapping"
 import { useState } from "react"
 import Image from "next/image"
 import { Link2 } from "lucide-react"
@@ -11,6 +13,10 @@ import { pairState } from "@/lib/operations"
 const pairs = readMock("mapping"),
   stock = readMock("stock").filter((s) => s.warehouse !== "圣保罗自有仓")
 export default function Mapping() {
+  return useOperations() ? <LocalMapping /> : <DemoMapping />
+}
+
+function DemoMapping() {
   const [links, save] = useLocal("p2.mapping", pairs)
   const [query, search] = useState(""),
     [status, filter] = useState(""),

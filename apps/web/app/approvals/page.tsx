@@ -110,6 +110,7 @@ function DemoApprovals() {
 }
 
 const fields: Record<string,string> = {
+  ncm:"NCM",ncm_review:"税务复核",wms_sku:"仓库 SKU",item:"平台链接",variant:"变体",
   book:"账本",day:"登记日期",amount:"金额 BRL",category:"分类",number:"采购单号",warehouse:"仓库",
   supplier:"供应商",sku_count:"SKU 数",received:"入库件数",status:"连接状态",operation:"操作",simulation:"模拟结果",
   client_secret:"密钥后四位",app_secret:"密钥后四位",api_token:"令牌后四位",app_id:"应用编号",

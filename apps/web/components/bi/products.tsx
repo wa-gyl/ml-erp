@@ -1,11 +1,12 @@
 "use client"
+import { useOperations } from "@/components/local-operations"
+import LocalProducts from "./local-products"
 import { BarChart3 } from "lucide-react"
 import { dateAt, fmt, records, Row, sum } from "@/lib/bi"
 import { Details } from "./details"
 import "./report.css"
 import "./products.css"
 
-const rows = records(1, 0)
 const limits = [5000, 10000, 15000, 20000, Infinity]
 const bands = ["低于 50", "50 – 99.99", "100 – 149.99", "150 – 199.99", "200 及以上"]
 function totals(items: Row["yesterday"][]) {
@@ -68,6 +69,11 @@ function Summary({ items }: { items: Row[] }) {
   )
 }
 export default function Products() {
+  return useOperations() ? <LocalProducts /> : <DemoProducts />
+}
+
+function DemoProducts() {
+  const rows = records(1, 0)
   return (
     <main className="biReport productReport">
       <div className="biHeading">
