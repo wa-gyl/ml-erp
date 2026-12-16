@@ -113,6 +113,8 @@ class Audit(Row, Base):
 
 
 class OperationApproval(Row, Base):
+    request_id = col(Text)
+    __table_args__ = (unique("request_id"),)
     execution_error = col(Text)
     __tablename__ = "operation_approval"
     kind = col(Text, nullable=False)
@@ -142,3 +144,21 @@ class Strategy(Row, Base):
     ctr_floor = col(Numeric(12, 2))
     cvr_floor = col(Numeric(12, 2))
     __table_args__ = (unique("level", "ref"),)
+
+
+class LedgerEntry(Row, Base):
+    __tablename__ = "ledger_entry"
+    approval_id = col(ForeignKey("operation_approval.id"), nullable=False, unique=True)
+    book = col(Text, nullable=False)
+    category = col(Text, nullable=False)
+    day = col(Date, nullable=False)
+    amount = col(Numeric(12, 2), nullable=False)
+    note = col(Text, nullable=False)
+    warehouse = col(Text)
+    number = col(Text)
+    supplier = col(Text)
+    sku_count = col(Integer)
+    units = col(Integer)
+    received = col(Integer)
+    state = col(Text)
+    __table_args__ = (unique("book", "number"),)

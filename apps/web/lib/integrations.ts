@@ -21,7 +21,7 @@ export async function request<T>(path: string, method = "GET", body?: object): P
   const r = await fetch("/api/v1/settings/" + path, {
     method,
     cache: "no-store",
-    headers: body ? { "Content-Type": "application/json", "X-Owner-Approve": "true" } : {},
+    headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await r.json()

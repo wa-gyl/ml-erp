@@ -3,7 +3,7 @@ from hashlib import scrypt
 from secrets import compare_digest, token_bytes
 
 import jwt
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -54,9 +54,17 @@ def owner(auth: HTTPAuthorizationCredentials | None = Depends(bearer)):
                                 options={"require": ["sub", "iat", "exp"]})
             if claims["sub"] == "owner":
                 return "owner"
-        except jwt.InvalidTokenError:
+        except (jwt.InvalidTokenError, TypeError, OverflowError):
             pass
     raise HTTPException(401, "请使用 owner 账号登录", headers={"WWW-Authenticate": "Bearer"})
+
+
+def user(request: Request, response: Response, auth=Depends(bearer)):
+    response.headers["Cache-Control"] = "no-store"
+    token = request.cookies.get("integration_owner")
+    if not auth and token and "authorization" not in request.headers:
+        auth = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+    return owner(auth)
 
 
 def approved(user=Depends(owner), x_owner_approve: bool = Header(False)):

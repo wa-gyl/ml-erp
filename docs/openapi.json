@@ -728,6 +728,66 @@
         "title": "Evidence",
         "type": "object"
       },
+      "Fee": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "book": {
+            "const": "full",
+            "title": "Book",
+            "type": "string"
+          },
+          "category": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "warehouse": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Warehouse",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "day",
+          "category",
+          "amount",
+          "book",
+          "warehouse"
+        ],
+        "title": "Fee",
+        "type": "object"
+      },
       "Finding": {
         "properties": {
           "estimatedImpact": {
@@ -1578,6 +1638,91 @@
         "title": "Policy",
         "type": "object"
       },
+      "Profit": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "book": {
+            "const": "profit",
+            "title": "Book",
+            "type": "string"
+          },
+          "category": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "day",
+          "category",
+          "amount",
+          "book"
+        ],
+        "title": "Profit",
+        "type": "object"
+      },
+      "Progress": {
+        "additionalProperties": false,
+        "properties": {
+          "received": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Received",
+            "type": "integer"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "已下单",
+              "在途",
+              "已到仓"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "state",
+          "received"
+        ],
+        "title": "Progress",
+        "type": "object"
+      },
       "Proposal": {
         "additionalProperties": false,
         "properties": {
@@ -1617,6 +1762,87 @@
           "action"
         ],
         "title": "Proposal",
+        "type": "object"
+      },
+      "Purchase": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "book": {
+            "const": "purchase",
+            "title": "Book",
+            "type": "string"
+          },
+          "category": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "sku_count": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Sku Count",
+            "type": "integer"
+          },
+          "supplier": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Supplier",
+            "type": "string"
+          },
+          "units": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "request_id",
+          "day",
+          "category",
+          "amount",
+          "book",
+          "number",
+          "supplier",
+          "sku_count",
+          "units"
+        ],
+        "title": "Purchase",
         "type": "object"
       },
       "Shop": {
@@ -3164,6 +3390,228 @@
         ]
       }
     },
+    "/api/v1/ops/ledger": {
+      "post": {
+        "operationId": "register_api_v1_ops_ledger_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "full": "#/components/schemas/Fee",
+                    "profit": "#/components/schemas/Profit",
+                    "purchase": "#/components/schemas/Purchase"
+                  },
+                  "propertyName": "book"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Purchase"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Fee"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Profit"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Register",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/ledger/purchase/{key}": {
+      "patch": {
+        "operationId": "receive_api_v1_ops_ledger_purchase__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Progress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Receive",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/ledger/{book}": {
+      "get": {
+        "operationId": "entries_api_v1_ops_ledger__book__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book",
+            "required": true,
+            "schema": {
+              "enum": [
+                "purchase",
+                "full",
+                "profit"
+              ],
+              "title": "Book",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Entries",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
     "/api/v1/ops/orders": {
       "get": {
         "operationId": "orders_api_v1_ops_orders_get",
@@ -3622,12 +4070,12 @@
         "parameters": [
           {
             "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
+            "name": "Idempotency-Key",
+            "required": true,
             "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
             }
           }
         ],
@@ -3661,10 +4109,12 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
               }
             },
             "description": "Successful Response"
@@ -3694,20 +4144,22 @@
         "parameters": [
           {
             "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
+            "name": "Idempotency-Key",
+            "required": true,
             "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
             }
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
               }
             },
             "description": "Successful Response"
@@ -3751,12 +4203,12 @@
           },
           {
             "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
+            "name": "Idempotency-Key",
+            "required": true,
             "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
             }
           }
         ],
@@ -3771,10 +4223,12 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
               }
             },
             "description": "Successful Response"

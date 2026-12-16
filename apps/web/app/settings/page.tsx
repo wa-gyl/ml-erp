@@ -1,5 +1,5 @@
 "use client"
-import { useCallback, useEffect, useState, FormEvent } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -15,7 +15,9 @@ import {
   Upload,
   Store,
 } from "lucide-react"
-import { Key, Setting, request, session, UserError, pathFor } from "@/lib/integrations"
+import { Key, Setting, UserError, pathFor } from "@/lib/integrations"
+import { useOperations } from "@/components/local-operations"
+import { useResource } from "@/components/operation-form"
 import "./settings.css"
 
 const sections = [
@@ -44,33 +46,6 @@ function ErrorLine({ text }: { text: string }) {
     </div>
   ) : null
 }
-function Login({ done }: { done: () => void }) {
-  const [error, set] = useState("")
-  async function login(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = e.currentTarget
-    try {
-      await request("session", "POST", { username: "owner", password: new FormData(form).get("password") })
-      done()
-    } catch (e) {
-      set(errorText(e))
-    } finally {
-      form.reset()
-    }
-  }
-  return (
-    <form className="panel setLogin" onSubmit={login}>
-      <h2>
-        <KeyRound />
-        登录店铺管理员账号
-      </h2>
-      <p>请使用本机 owner 密码查看集成配置。</p>
-      <input aria-label="owner 密码" type="password" name="password" required placeholder="owner 密码" />
-      <button className="primary">登录</button>
-      <ErrorLine text={error} />
-    </form>
-  )
-}
 function encode(file: File) {
   if (file.size > 1024 * 1024) throw new UserError("A1 证书不能超过 1 MB")
   return new Promise<string>((resolve, reject) => {
@@ -80,7 +55,9 @@ function encode(file: File) {
     reader.readAsDataURL(file)
   })
 }
-function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Setting) => void }) {
+function Card({ kind, row }: { kind: Key; row?: Setting }) {
+  const api = useOperations()
+  const [requestId] = useState(() => crypto.randomUUID())
   const [busy, run] = useState("")
   const [fileName, setFile] = useState("")
   const [dirty, edit] = useState(false)
@@ -104,15 +81,16 @@ function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Set
         ? "授权已过期，请重新授权"
         : "A1 证书已过期，请重新上传"
       : status === "error"
-        ? "连接验证失败，请核对配置后重试"
+        ? String(v?.error || "连接验证失败，请核对配置后重试")
         : "")
   async function submit(action: "save" | "test" | "oauth", form?: HTMLFormElement) {
+    if (!api || busy || success) return
     run(action)
     warn("")
     note("")
     try {
       if (action !== "save" && dirty) throw new UserError("配置有改动，请先保存")
-      let data: Setting
+      let result: string
       if (form) {
         const values = new FormData(form)
         const body: Record<string, unknown> = { key: kind }
@@ -122,7 +100,8 @@ function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Set
           } else if (val !== "") body[key] = val
         }
         if (kind === "warehouse") body.mapping = values.getAll("mapping")
-        data = await request<Setting>("integrations", "PUT", body)
+        result = await api.propose("settings/integrations", body, "PUT", requestId)
+        if (result) throw new UserError(result)
         form
           .querySelectorAll<HTMLInputElement>('input[type="password"],input[type="file"]')
           .forEach((input) => {
@@ -130,31 +109,14 @@ function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Set
           })
         setFile("")
         edit(false)
-      } else
-        data = await request<Setting>(
-          "integrations/" + kind + "/" + action,
-          "POST",
-          action === "test" && failure ? { failure } : {},
-        )
-      change(data)
-      if (data.status === "error") {
-        warn("连接验证失败，请核对配置后重试")
-        return
+      } else {
+        result = await api.propose("settings/integrations/" + kind + "/" + action,
+          action === "test" && failure ? {failure} : {}, "POST", requestId)
+        if (result) throw new UserError(result)
       }
-      note(
-        action === "save"
-          ? "配置已保存，请完成授权验证"
-          : action === "test"
-            ? "测试连接成功"
-            : "OAuth 授权成功",
-      )
+      note("已提交 · 去审批中心")
     } catch (e) {
       warn(errorText(e))
-      if (action === "test" && row && !dirty && e instanceof UserError) {
-        const current = await request<Setting[]>("integrations").catch(() => [])
-        const item = current.find((r) => r.key === kind)
-        if (item) change(item)
-      }
     } finally {
       run("")
     }
@@ -215,7 +177,7 @@ function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Set
         autoComplete="off"
       >
         <fieldset
-          disabled={!!busy}
+          disabled={!api || !!busy || !!success}
           onChange={() => {
             edit(true)
             note("")
@@ -343,11 +305,11 @@ function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Set
             )}
           </div>
         </fieldset>
-        <ErrorLine text={reason} />
-        {!reason && success && (
+        <ErrorLine text={success ? "" : reason} />
+        {success && (
           <div role="status" className="setSuccess">
             <CheckCircle2 size={15} />
-            {success}
+            <Link href="/approvals">{success}</Link>
           </div>
         )}
         <footer>
@@ -357,13 +319,13 @@ function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Set
             <option value="timeout">模拟超时</option>
             <option value="denied">模拟凭证无效</option>
           </select>
-          <button type="button" className="outlineBtn" disabled={!!busy} onClick={() => submit("test")}>
+          <button type="button" className="outlineBtn" disabled={!api || !!busy || !!success} onClick={() => submit("test")}>
             <Plug size={15} />
             {busy === "test" ? "测试中…" : "测试连接"}
           </button>
-          <button className="primary" disabled={!!busy}>
+          <button className="primary" disabled={!api || !!busy || !!success}>
             <Save size={14} />
-            保存
+            提交保存审批
           </button>
         </footer>
       </form>
@@ -373,26 +335,16 @@ function Card({ kind, row, change }: { kind: Key; row?: Setting; change: (r: Set
 export default function Settings() {
   const slug = usePathname().split("/")[2]
   const section = sections.find((s) => s[0] === slug)?.[0] || "ml"
-  const [rows, set] = useState<Setting[]>([])
-  const [state, mode] = useState("loading")
-  const [error, warn] = useState("")
-  const load = useCallback(async () => {
-    try {
-      mode("loading")
-      if (!(await session())) {
-        mode("login")
-        return
-      }
-      set(await request<Setting[]>("integrations"))
-      mode("ready")
-    } catch (e) {
-      warn(errorText(e))
-      mode("error")
-    }
-  }, [])
-  useEffect(() => {
-    load()
-  }, [load])
+  return useOperations() ? <Connected section={section}/> : <View section={section} rows={[]}/>
+}
+
+function Connected({section}:{section:Key}) {
+  const {data,loading}=useResource<Setting[]>("settings/integrations")
+  return data ? <View section={section} rows={data}/> : loading
+}
+
+function View({section, rows}:{section:Key; rows:Setting[]}) {
+  const api = useOperations()
   return (
     <main className="settingsView">
       <aside className="panel">
@@ -408,29 +360,9 @@ export default function Settings() {
       <div>
         <div className="setTip">
           <ShieldCheck size={15} />
-          本地模拟 · 不向外部系统发送数据，密钥仅显示后四位。
+          {api ? "保存、授权及测试需单独审批 · 仅本地模拟，密钥只显示后四位。" : "演示预览 · 请切换至本地 API 后提交配置审批。"}
         </div>
-        {state === "loading" ? (
-          <div className="skeleton">
-            <section />
-          </div>
-        ) : state === "login" ? (
-          <Login done={load} />
-        ) : state === "error" ? (
-          <section className="panel setLogin">
-            <ErrorLine text={error} />
-            <button className="outlineBtn" onClick={load}>
-              重试
-            </button>
-          </section>
-        ) : (
-          <Card
-            key={section}
-            kind={section}
-            row={rows.find((r) => r.key === section)}
-            change={(item) => set((old) => [...old.filter((r) => r.key !== item.key), item])}
-          />
-        )}
+        <Card key={section} kind={section} row={rows.find(r=>r.key===section)}/>
       </div>
     </main>
   )

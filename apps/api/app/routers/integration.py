@@ -1,31 +1,18 @@
-import time
+from uuid import UUID
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response
-from fastapi.security import HTTPAuthorizationCredentials
+from app.routers.operations import submit, ApprovalView
 from sqlalchemy.orm import Session
 
-from app.auth import Input, Login, approved, bearer, login, owner
+from app.auth import Input, Login, bearer, login, user
 from app.models.integration import IntegrationCheckLog, IntegrationSetting
 from app.db import session
 from app.scope import scoped
-from app.services.integration import Invoice, Key, Platform, Warehouse, expired, public, read, save, verify
+from app.services.integration import Invoice, Key, Platform, Warehouse, expired, public, read, prepare, KEYS
 
 DB = Annotated[Session, Depends(session)]
 router = APIRouter(prefix="/api/v1/settings")
-
-
-def user(request: Request, response: Response, auth=Depends(bearer)):
-    response.headers["Cache-Control"] = "no-store"
-    token = request.cookies.get("integration_owner")
-    if not auth and token and "authorization" not in request.headers:
-        auth = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
-    return owner(auth)
-
-
-def approval(actor=Depends(user), x_owner_approve: bool = Header(False)):
-    approved(actor, x_owner_approve)
-    return actor
 
 
 @router.post("/session")
@@ -63,25 +50,27 @@ def logs(db: DB, actor=Depends(user)):
     return db.scalars(scoped(IntegrationCheckLog).order_by(IntegrationCheckLog.id.desc()).limit(50)).all()
 
 
-@router.put("/integrations")
+RequestId = Annotated[UUID, Header(alias="Idempotency-Key")]
+
+
+@router.put("/integrations", status_code=202, response_model=ApprovalView)
 def configure(form: Annotated[Platform | Invoice | Warehouse, Body(discriminator="key")],
-              db: DB, actor=Depends(approval)):
-    return save(db, form, actor)
+              db: DB, request_id: RequestId, actor=Depends(user)):
+    return submit(db, "setting", KEYS.index(form.key), "保存配置", prepare(db, form), request_id)
 
 
 class Simulation(Input):
     failure: Literal["timeout", "denied"] | None = None
 
 
-@router.post("/integrations/{key}/test")
-def test_connection(key: Key, simulation: Simulation, db: DB, actor=Depends(approval)):
-    time.sleep(1.5)
-    return verify(db, key, actor, failure=simulation.failure)
+@router.post("/integrations/{key}/test", status_code=202, response_model=ApprovalView)
+def test_connection(key: Key, simulation: Simulation, db: DB, request_id: RequestId, actor=Depends(user)):
+    return submit(db, "setting", KEYS.index(key), "测试连接", simulation.model_dump(), request_id)
 
 
-@router.post("/integrations/ml/oauth")
-def authorize(db: DB, actor=Depends(approval)):
-    return verify(db, "ml", actor, oauth=True)
+@router.post("/integrations/ml/oauth", status_code=202, response_model=ApprovalView)
+def authorize(db: DB, request_id: RequestId, actor=Depends(user)):
+    return submit(db, "setting", KEYS.index("ml"), "OAuth 授权", {}, request_id)
 
 
 @router.delete("/session")

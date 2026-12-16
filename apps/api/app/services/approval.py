@@ -14,7 +14,8 @@ from app.services.strategy import Policy, references, COSTS, realized
 from app.models.sku import Sku
 from app.models.m1 import SkuCost
 from app.services.pricing import Cost
-from app.services import inventory
+from app.services import inventory, ledger, integration
+from app.models.operations import LedgerEntry
 from app.scope import scoped, scope
 from app.services.integration import expired, read
 from app.services.insights import BRT, NEXT, fulfillment
@@ -113,6 +114,12 @@ def order_patch(db, o, action, value, retry):
 
 
 def plan(db, kind, key, action, command):
+    if kind == "setting":
+        return integration.plan_setting(db, key, action, command)
+    if kind == "entry":
+        return ledger.new_entry(db, command)
+    if kind == "receipt":
+        return ledger.progress(locked(db, LedgerEntry, key), command)
     if kind == "sku":
         code = command["sku_code"]
         require(not db.scalar(scoped(Sku).filter_by(sku_code=code)), "SKU 编码已存在")

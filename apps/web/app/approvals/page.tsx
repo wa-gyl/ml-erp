@@ -110,6 +110,9 @@ function DemoApprovals() {
 }
 
 const fields: Record<string,string> = {
+  book:"账本",day:"登记日期",amount:"金额 BRL",category:"分类",number:"采购单号",warehouse:"仓库",
+  supplier:"供应商",sku_count:"SKU 数",received:"入库件数",status:"连接状态",operation:"操作",simulation:"模拟结果",
+  client_secret:"密钥后四位",app_secret:"密钥后四位",api_token:"令牌后四位",app_id:"应用编号",
   sku_code:"SKU",purchase_cny:"采购价 CNY",weight_kg:"重量 kg",package_cm:"包装 cm",carton_cm:"外箱 cm",units:"装箱数",usd_per_cbm:"海运 USD/m³",note:"备注",source:"同步来源",quantity:"平台库存",
   purchase:"采购", inbound:"头程", commission:"佣金", last_mile:"尾程", packing:"打包", return_loss:"退款退货损失", net_profit:"净损益", reviews:"新增评价",
   target_metric:"目标指标", target_value:"目标值", exhausted_early:"日终前耗尽预算", strategy:"打法", started:"阶段开始日", target_roas:"目标 ROAS", loss_limit:"亏损上限 R$",
@@ -120,6 +123,7 @@ const fields: Record<string,string> = {
 }
 function display(key: string, value: unknown) {
   if (value == null || value === "") return "无"
+  if (key === "book") return ({purchase:"采购",profit:"利润",full:"FULL仓费用"} as Record<string,string>)[String(value)]
   if (key === "queue") return queueNames[Number(value)]
   if (key === "price") return (Number(value) / 100).toFixed(2)
   if (typeof value === "boolean") return value ? "是" : "否"
@@ -148,7 +152,7 @@ export default function Approvals() {
     {!api.approvals.length && <p className="cap6">暂无审批记录</p>}
     {api.approvals.map(a => {
       const before = flatten(a.before), after = flatten(a.after)
-      return <section className="box6 cap6" key={a.id}>
+      return <section id={"approval-"+a.id} className="box6 cap6" key={a.id}>
         <div className="row6">
           <small>#{a.id}</small><b>{a.subject} · {a.action}</b>
           <span className="pill6">{a.execution_error ? "已批准 · 执行失败" : status[a.status]}</span>

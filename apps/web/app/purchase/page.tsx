@@ -1,10 +1,16 @@
 "use client"
+import Ledger from "@/components/ledger"
+import { useOperations } from "@/components/local-operations"
 import { useState } from "react"
 import { Page, Empty } from "@/components/panel"
 import { SearchBox, money, Tabs } from "@/components/ops"
 import { readMock } from "@/lib/adapter"
 
 export default function Purchase() {
+  return useOperations() ? <Ledger book="purchase" /> : <DemoPurchase />
+}
+
+function DemoPurchase() {
   const [current, set] = useState("全部"),
     [filter, search] = useState("")
   const rows = readMock("purchase").filter(

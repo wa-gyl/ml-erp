@@ -1,4 +1,6 @@
 "use client"
+import Ledger from "@/components/ledger"
+import { useOperations } from "@/components/local-operations"
 import { FormEvent, useState } from "react"
 import { Download, Plus, CalendarDays, ChartColumn, Warehouse } from "lucide-react"
 import { Modal, money } from "@/components/ops"
@@ -11,6 +13,10 @@ type Entry = { date: string; category: string; cents: number; warehouse: string;
 const brl = (n: number) => money(n / 100)
 const percent = (n: number, total: number) => (total ? ((n * 100) / total).toFixed(2) + "%" : "—")
 export default function Finance({ profit }: { profit: boolean }) {
+  return useOperations() ? <Ledger book={profit ? "profit" : "full"} /> : <DemoFinance profit={profit} />
+}
+
+function DemoFinance({profit}: {profit: boolean}) {
   const types = profit ? mock.profit : mock.fees
   const [start, from] = useState(dateAt(-6)),
     [end, to] = useState(dateAt())

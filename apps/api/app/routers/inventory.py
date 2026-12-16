@@ -3,8 +3,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import StrictBool
 
-from app.auth import Input
-from app.routers.integration import user
+from app.auth import Input, user
 from app.routers.operations import ApprovalView, Clients, DB, sources, submit
 from app.services import inventory
 

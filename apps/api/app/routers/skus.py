@@ -5,8 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field
 from sqlalchemy.orm import Session
 
-from app.auth import Input
-from app.routers.integration import user
+from app.auth import Input, user
 from app.routers.operations import ApprovalView, submit
 from app.config import settings
 from app.db import session
