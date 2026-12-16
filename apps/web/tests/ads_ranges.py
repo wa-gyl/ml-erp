@@ -27,12 +27,16 @@ def check_period(page, days):
     cards = page.locator(".adStats").first
     actual = [number(v) for v in cards.locator("b").all_inner_texts()]
     assert actual[:2] == [spend, sales]
-    for value, expected in zip(actual[2:], [100 * spend / sales, sales / spend]):
-        assert abs(value - expected) <= Decimal("0.005")
+    assert abs(actual[2] - sales / spend) <= Decimal("0.005")
     more = page.get_by_text("更多指标", exact=True)
     more.click()
     order_card = page.locator(".adStats").nth(1).locator("div").filter(has_text="广告订单")
     assert number(order_card.locator("b").inner_text()) == orders
+    metrics = page.locator(".adStats").nth(1).locator("div")
+    budget = number(metrics.filter(has_text="累计预算").locator("b").inner_text())
+    acos = number(metrics.filter(has_text="ACOS").first.locator("b").inner_text())
+    assert abs(actual[3] - 100 * spend / budget) <= Decimal("0.005")
+    assert abs(acos - 100 * spend / sales) <= Decimal("0.005")
     more.click()
     previous = cards.locator("div").evaluate_all("ds => ds.map(d => d.title.slice(3))")
     custom(page, (start - timedelta(days=days)).isoformat(), (start - timedelta(days=1)).isoformat())

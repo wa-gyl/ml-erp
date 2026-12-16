@@ -1,5 +1,7 @@
 # 后端第一阶段 · 本地运营事实与规则洞察
 
+> 本文记录 M1 历史契约。现行运营页和 /api/v1/ops 写入请按 [M2 审批流程](backend-m2.md) 操作，原请求头不能放行。
+
 基于 milestone/ui-v6 的 201be0c。沿用 owner JWT、FastAPI、SQLAlchemy 和 PostgreSQL。新增接口只操作本地事实，不向 Mercado Livre、WMS、发票系统或模型服务发请求。
 
 ## 本机验收

@@ -1,6 +1,92 @@
 {
   "components": {
     "schemas": {
+      "ApprovalView": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "after": {
+            "additionalProperties": true,
+            "title": "After",
+            "type": "object"
+          },
+          "before": {
+            "additionalProperties": true,
+            "title": "Before",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "requested_by": {
+            "title": "Requested By",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "key",
+          "subject",
+          "action",
+          "before",
+          "after",
+          "status",
+          "requested_by",
+          "created_at",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "ApprovalView",
+        "type": "object"
+      },
       "AuditView": {
         "properties": {
           "action": {
@@ -66,6 +152,18 @@
       },
       "CampaignView": {
         "properties": {
+          "adjusted_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted On"
+          },
           "bid": {
             "title": "Bid",
             "type": "string"
@@ -74,9 +172,25 @@
             "title": "Budget",
             "type": "string"
           },
+          "daily_budget": {
+            "title": "Daily Budget",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "launched_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Launched On"
           },
           "name": {
             "title": "Name",
@@ -90,6 +204,32 @@
             "title": "Sku Id",
             "type": "integer"
           },
+          "target_metric": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ROAS",
+                  "ACOS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Metric"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
           "targeting": {
             "additionalProperties": true,
             "title": "Targeting",
@@ -101,6 +241,11 @@
           "sku_id",
           "name",
           "paused",
+          "target_metric",
+          "target_value",
+          "daily_budget",
+          "launched_on",
+          "adjusted_on",
           "bid",
           "budget",
           "targeting"
@@ -373,16 +518,60 @@
             "title": "Clicks",
             "type": "integer"
           },
+          "commission": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission"
+          },
           "date": {
             "format": "date",
             "title": "Date",
             "type": "string"
+          },
+          "exhausted_early": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exhausted Early"
           },
           "impressions": {
             "maximum": 2147483647.0,
             "minimum": 0.0,
             "title": "Impressions",
             "type": "integer"
+          },
+          "inbound": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbound"
+          },
+          "last_mile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Mile"
           },
           "orders": {
             "maximum": 2147483647.0,
@@ -395,6 +584,52 @@
             "minimum": 0.0,
             "title": "Organic",
             "type": "integer"
+          },
+          "packing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packing"
+          },
+          "purchase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase"
+          },
+          "return_loss": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Loss"
+          },
+          "reviews": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviews"
           },
           "sales": {
             "title": "Sales",
@@ -436,18 +671,6 @@
           "date"
         ],
         "title": "DailyView",
-        "type": "object"
-      },
-      "Decision": {
-        "additionalProperties": false,
-        "properties": {
-          "manual_confirmed": {
-            "default": false,
-            "title": "Manual Confirmed",
-            "type": "boolean"
-          }
-        },
-        "title": "Decision",
         "type": "object"
       },
       "Evidence": {
@@ -800,11 +1023,67 @@
             "title": "Clicks",
             "type": "integer"
           },
+          "commission": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission"
+          },
+          "exhausted_early": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exhausted Early"
+          },
           "impressions": {
             "maximum": 2147483647.0,
             "minimum": 0.0,
             "title": "Impressions",
             "type": "integer"
+          },
+          "inbound": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbound"
+          },
+          "last_mile": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Mile"
           },
           "orders": {
             "maximum": 2147483647.0,
@@ -817,6 +1096,64 @@
             "minimum": 0.0,
             "title": "Organic",
             "type": "integer"
+          },
+          "packing": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packing"
+          },
+          "purchase": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase"
+          },
+          "return_loss": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Loss"
+          },
+          "reviews": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviews"
           },
           "sales": {
             "anyOf": [
@@ -1094,6 +1431,180 @@
           "app_id"
         ],
         "title": "Platform",
+        "type": "object"
+      },
+      "Policy": {
+        "additionalProperties": false,
+        "properties": {
+          "ctr_floor": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr Floor"
+          },
+          "cvr_floor": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cvr Floor"
+          },
+          "goal_orders": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Orders"
+          },
+          "goal_reviews": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Reviews"
+          },
+          "loss_limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Limit"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started"
+          },
+          "strategy": {
+            "enum": [
+              "冷启动低价低ROI",
+              "稳定盈利",
+              "清仓引流",
+              "未设"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          },
+          "target_roas": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Roas"
+          },
+          "watch_days": {
+            "anyOf": [
+              {
+                "maximum": 36500.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Days"
+          }
+        },
+        "required": [
+          "strategy"
+        ],
+        "title": "Policy",
+        "type": "object"
+      },
+      "Proposal": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "maxLength": 24,
+            "minLength": 1,
+            "title": "Action",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "campaign",
+              "order"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "retry": {
+            "default": false,
+            "title": "Retry",
+            "type": "boolean"
+          },
+          "value": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "action"
+        ],
+        "title": "Proposal",
         "type": "object"
       },
       "Shop": {
@@ -1435,6 +1946,32 @@
         ],
         "title": "WarehouseView",
         "type": "object"
+      },
+      "app__routers__inventory__Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "manual_confirmed": {
+            "default": false,
+            "title": "Manual Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "Decision",
+        "type": "object"
+      },
+      "app__routers__operations__Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "Decision",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1709,7 +2246,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Decision"
+                "$ref": "#/components/schemas/app__routers__inventory__Decision"
               }
             }
           },
@@ -1932,6 +2469,137 @@
         ]
       }
     },
+    "/api/v1/ops/approvals": {
+      "get": {
+        "operationId": "approvals_api_v1_ops_approvals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalView"
+                  },
+                  "title": "Response Approvals Api V1 Ops Approvals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approvals",
+        "tags": [
+          "本地运营"
+        ]
+      },
+      "post": {
+        "operationId": "propose_api_v1_ops_approvals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Proposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Propose",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/approvals/{key}/decision": {
+      "post": {
+        "operationId": "decide_api_v1_ops_approvals__key__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__routers__operations__Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
     "/api/v1/ops/audit": {
       "get": {
         "operationId": "audit_api_v1_ops_audit_get",
@@ -2004,16 +2672,6 @@
               "title": "Key",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2027,11 +2685,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CampaignView"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -2081,16 +2739,6 @@
               "title": "Day",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2104,11 +2752,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DailyView"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -2131,6 +2779,78 @@
           }
         ],
         "summary": "Record Metrics",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/campaigns/{key}/strategy/{level}": {
+      "put": {
+        "description": "全量替换该层打法。未设时继承下一层。",
+        "operationId": "change_strategy_api_v1_ops_campaigns__key__strategy__level__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "level",
+            "required": true,
+            "schema": {
+              "enum": [
+                "SKU",
+                "链接",
+                "活动"
+              ],
+              "title": "Level",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Policy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Strategy",
         "tags": [
           "本地运营"
         ]
@@ -2358,16 +3078,6 @@
               "title": "Key",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2381,11 +3091,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InventoryView"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -2485,16 +3195,6 @@
               "title": "Key",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2508,11 +3208,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrderView"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -2691,16 +3391,6 @@
               "title": "Key",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -2714,11 +3404,11 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketView"
+                  "$ref": "#/components/schemas/ApprovalView"
                 }
               }
             },
@@ -2771,6 +3461,72 @@
           }
         ],
         "summary": "Warehouses",
+        "tags": [
+          "本地运营"
+        ]
+      }
+    },
+    "/api/v1/ops/workspace": {
+      "get": {
+        "description": "店铺运营视图。广告金额为分，含上一个等长周期，订单时间为毫秒时间戳。",
+        "operationId": "seller_workspace_api_v1_ops_workspace_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Seller Workspace",
         "tags": [
           "本地运营"
         ]
@@ -3046,6 +3802,20 @@
       }
     },
     "/api/v1/settings/session": {
+      "delete": {
+        "operationId": "end_session_api_v1_settings_session_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "End Session"
+      },
       "get": {
         "operationId": "logged_in_api_v1_settings_session_get",
         "responses": {

@@ -30,5 +30,6 @@ class Order(LegacyScope, Base):
     city = mapped_column(Text)
     variant = mapped_column(Text)
     address_missing = mapped_column(Boolean)
+    street = mapped_column(Text)
     task = mapped_column(Text)
     __table_args__ = (UniqueConstraint("tenant_id", "store_id", "number"),)

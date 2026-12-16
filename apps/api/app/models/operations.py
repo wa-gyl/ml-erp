@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Date, ForeignKey, Integer, Numeric, Text
+from sqlalchemy import BigInteger, DateTime, Boolean, Date, ForeignKey, Integer, Numeric, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import mapped_column as col
 
@@ -16,6 +16,19 @@ class Store(Row, Base):
 
 class Campaign(Row, Base):
     __tablename__ = "ad_campaign"
+    listing = col(Text)
+    target_metric = col(Text)
+    target_value = col(Numeric(12, 2))
+    launched_on = col(Date)
+    adjusted_on = col(Date)
+    unit_price = col(Numeric(12, 2))
+    unit_receipt = col(Numeric(12, 2))
+    unit_cost = col(Numeric(12, 2))
+
+    @property
+    def daily_budget(self):
+        return self.budget
+
     sku_id = col(ForeignKey("sku.id"), nullable=False)
     name = col(Text, nullable=False)
     paused = col(Boolean, nullable=False)
@@ -27,6 +40,15 @@ class Campaign(Row, Base):
 
 class Daily(Row, Base):
     __tablename__ = "ad_daily"
+    purchase = col(Numeric(12, 2))
+    inbound = col(Numeric(12, 2))
+    commission = col(Numeric(12, 2))
+    last_mile = col(Numeric(12, 2))
+    packing = col(Numeric(12, 2))
+    return_loss = col(Numeric(12, 2))
+    exhausted_early = col(Boolean)
+    net_profit = col(Numeric(12, 2))
+    reviews = col(Integer)
     campaign_id = col(ForeignKey("ad_campaign.id"), nullable=False)
     date = col(Date, nullable=False)
     impressions = col(Integer, nullable=False)
@@ -84,3 +106,34 @@ class Audit(Row, Base):
     action = col(Text, nullable=False)
     subject = col(Text, nullable=False)
     changes = col(JSONB, nullable=False)
+
+
+class OperationApproval(Row, Base):
+    __tablename__ = "operation_approval"
+    kind = col(Text, nullable=False)
+    key = col(BigInteger, nullable=False)
+    subject = col(Text, nullable=False)
+    action = col(Text, nullable=False)
+    command = col(JSONB, nullable=False)
+    before = col(JSONB, nullable=False)
+    after = col(JSONB, nullable=False)
+    status = col(Text, nullable=False)
+    requested_by = col(Text, nullable=False)
+    decided_by = col(Text)
+    decided_at = col(DateTime(timezone=True))
+
+
+class Strategy(Row, Base):
+    __tablename__ = "ad_strategy"
+    level = col(Text, nullable=False)
+    ref = col(Text, nullable=False)
+    strategy = col(Text, nullable=False)
+    started = col(Date)
+    target_roas = col(Numeric(12, 2))
+    loss_limit = col(Numeric(12, 2))
+    watch_days = col(Integer)
+    goal_orders = col(Integer)
+    goal_reviews = col(Integer)
+    ctr_floor = col(Numeric(12, 2))
+    cvr_floor = col(Numeric(12, 2))
+    __table_args__ = (unique("level", "ref"),)

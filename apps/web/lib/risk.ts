@@ -1,3 +1,4 @@
+import { useOperations } from "@/components/local-operations"
 import { nextAction } from "./fulfillment"
 import { orderRules, byPriority } from "./insights/rules"
 import { useState, useEffect } from "react"
@@ -54,10 +55,12 @@ export function inspect(o: Order, base: number, now: number, pairs: Pair[]) {
 }
 export type Job = ReturnType<typeof inspect>
 export function useJobs() {
+  const api = useOperations()
   const [changes, save] = useLocal<Record<string, Partial<Order>>>("v6.orders", {})
   const [pairs] = useLocal("p2.mapping", readMock("mapping"))
   const [clock, set] = useState({ base: 0, now: 0 })
   useEffect(() => {
+    if (api) return
     const now = Date.now()
     const base = Number(localStorage.getItem("v6.anchor")) || now
     localStorage.setItem("v6.anchor", String(base))
@@ -65,12 +68,12 @@ export function useJobs() {
     update()
     const timer = setInterval(update, 10000)
     return () => clearInterval(timer)
-  }, [])
-  const jobs = orderList(changes)
+  }, [api])
+  const jobs = api?.jobs ?? orderList(changes)
     .map((o) => inspect(o, clock.base, clock.now, pairs))
     .sort(byPriority)
   const counts = risks.map((_, i) => jobs.filter((j) => active(j) && j.flags[i]).length)
-  return { jobs, counts, changes, save, ...clock }
+  return { jobs, counts, changes, save, ...(api ? {base: api.now, now: api.now} : clock) }
 }
 export function remaining(j: Job) {
   const m = Math.abs(j.minutes)

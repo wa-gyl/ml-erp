@@ -1,20 +1,24 @@
 """Seller rules. Monetary evidence and campaign priorities use BRL cents."""
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from math import ceil
 from typing import Literal
 
 from pydantic import BaseModel
-from sqlalchemy import delete, func
+from sqlalchemy import delete
 
 from app.models.inventory import Warehouse
 from app.models.operations import Campaign, Daily, Insight, Position
 from app.models.orders import Order
 from app.models.sku import Sku
 from app.scope import scope, scoped
+from app.services.product_ads import diagnostics
+from app.services.strategy import COLD, STABLE, policies, progress, cold_alerts
 
 BRT = timezone(timedelta(hours=-3))
-TARGET = 15
+
+URGENT_MINUTES = 120
 NEXT = ("分仓", "开票", "发货", "取面单", "确认揽收", "查看详情", "恢复待分配", "推仓")
 
 
@@ -51,8 +55,10 @@ def finding(kind, name, code, priority, message, evidence, actions, impact, seve
     )
 
 
-def advertising(name, spend, sales, orders, impressions, clicks, budget):
-    excess = max(0, spend * 100 - sales * TARGET) / Decimal(100)
+def advertising(name, spend, sales, orders, impressions, clicks, budget, roas=None):
+    if not roas:
+        return
+    excess = max(0, spend - Decimal(sales) / roas)
     impact = f"超目标花费 R$ {excess / 100:,.2f}"
 
     def rule(code, message, facts, actions, estimate, severity="warning"):
@@ -60,12 +66,12 @@ def advertising(name, spend, sales, orders, impressions, clicks, budget):
 
     if spend and not orders:
         yield rule("SPEND_NO_ORDER", "花了钱没单", [("花费", spend, 0), ("订单", 0, 1)],
-                   ["暂停"], impact, "critical")
-    elif sales and excess:
-        rate = 100 * spend / sales
-        yield rule("ACOS_OVER_TARGET", f"ACOS {rate:.2f}% 超目标",
-                   [("ACOS (%)", rate, TARGET), ("花费", spend, sales * TARGET / 100)],
-                   ["调竞价", "暂停"], impact)
+                   ["暂停"], "先积累自然单或低价活动成交", "critical")
+    elif spend and excess:
+        actual = Decimal(sales) / spend
+        yield rule("ROAS_BELOW_TARGET", f"ROAS {actual:.2f} 低于目标 {roas:.2f}",
+                   [("ROAS", actual, roas), ("花费", spend, Decimal(sales) / roas)],
+                   ["调整目标 ROAS"], impact)
     if impressions >= 10000 and clicks * 100 < impressions:
         yield rule("HIGH_IMP_LOW_CTR", "高曝光、点击率低",
                    [("展现", impressions, 10000), ("CTR (%)", clicks * 100 / impressions, 1)],
@@ -73,9 +79,6 @@ def advertising(name, spend, sales, orders, impressions, clicks, budget):
     if clicks >= 20 and not orders:
         yield rule("CLICK_NO_CONVERT", "有点击未成交", [("点击", clicks, 20), ("订单", 0, 1)],
                    ["改售价"], "销售影响未接入")
-    if spend < budget:
-        yield rule("BUDGET_UNUSED", "预算未花完", [("花费", spend, budget)], ["改预算"],
-                   f"未使用 R$ {Decimal(budget - spend) / 100:,.2f}", "info")
 
 
 def fulfillment(o, position, now):
@@ -102,7 +105,7 @@ def fulfillment(o, position, now):
     for code, message, evidence, button in blocks:
         yield finding("订单", o.number, code, -minutes, message, [evidence], [button],
                       "解除履约卡点", "critical")
-    if minutes <= 120:
+    if minutes <= URGENT_MINUTES:
         action = "打单" if o.queue == 3 and o.label_status else NEXT[o.queue]
         yield finding("订单", o.number, "ORDER_EXPIRING_OR_OVERDUE", -minutes,
                       "已超时" if minutes <= 0 else "即将超时", [("剩余分钟", minutes, 120)],
@@ -110,16 +113,7 @@ def fulfillment(o, position, now):
                       "critical" if minutes <= 0 else "warning")
 
 
-def evaluate(db, start, end, now):
-    campaigns = {c.id: c for c in db.scalars(scoped(Campaign).filter_by(paused=False))}
-    totals = scoped(Daily).with_only_columns(
-        Daily.campaign_id, *[func.sum(c) for c in (Daily.spend, Daily.sales, Daily.orders,
-                                                 Daily.impressions, Daily.clicks, Daily.budget)]
-    ).where(Daily.date.between(start, end)).group_by(Daily.campaign_id).order_by(Daily.campaign_id)
-    for cid, spend, sales, count, impressions, clicks, budget in db.execute(totals):
-        if cid in campaigns:
-            yield from advertising(campaigns[cid].name, int(spend * 100), int(sales * 100),
-                                   count, impressions, clicks, int(budget * 100))
+def evaluate(db, start, end, now, stages):
     skus = {s.id: s.sku_code for s in db.scalars(scoped(Sku))}
     warehouses = {w.id: w.code for w in db.scalars(scoped(Warehouse))}
     positions = {}
@@ -134,14 +128,50 @@ def evaluate(db, start, end, now):
                           [("可用库存", p.available, threshold)], ["补货"], f"补至安全线需 {gap} 件",
                           "critical" if out else "warning")
     active = scoped(Order).where(Order.queue.notin_([5, 6]), Order.deadline.is_not(None))
+    risks = Counter()
     for order in db.scalars(active.order_by(Order.deadline)):
-        yield from fulfillment(order, positions.get((order.sku_id, order.warehouse_id)), now)
+        facts = list(fulfillment(order, positions.get((order.sku_id, order.warehouse_id)), now))
+        if facts:
+            risks[order.sku_id] += 1
+        yield from facts
+
+    plans = list(policies(db, db.scalars(scoped(Campaign).order_by(Campaign.id))))
+    first = min([start] + [p.started for _, _, p, _ in plans if p.started])
+    series = defaultdict(list)
+    for r in db.scalars(scoped(Daily).where(Daily.date.between(first, max(now.date(), end))).order_by(Daily.date)):
+        series[r.campaign_id].append(r)
+    # A shared listing cap applies once to all campaigns inheriting the same phase.
+    links = defaultdict(list)
+    for c, source, policy, options in plans:
+        if source != "活动" and c.listing:
+            links[(c.listing, source, c.sku_id if source == "SKU" else None, policy.started)].append(c.id)
+    for c, source, policy, options in plans:
+        ids = links.get((c.listing, source, c.sku_id if source == "SKU" else None, policy.started), [c.id])
+        phase = [r for cid in ids for r in series[cid] if policy.started and policy.started <= r.date <= now.date()]
+        state = progress(policy, phase, now.date(), len(ids))
+        ads, closed, target = diagnostics(c, policy, series[c.id], start, end, now.date())
+        stages[c.id] = dict(productAds=ads, source=source, policy=policy, options=options, progress=state, listing=c.listing)
+        if c.paused or not policy.started or policy.started > now.date():
+            continue
+        if policy.strategy == STABLE:
+            rows = closed
+            if len(rows) >= 2:
+                yield from advertising(c.name, int(sum(r.spend for r in rows)*100),
+                                       int(sum(r.sales for r in rows)*100), sum(r.orders for r in rows),
+                                       sum(r.impressions for r in rows), sum(r.clicks for r in rows),
+                                       int(sum(r.budget for r in rows)*100), target)
+        elif policy.strategy == COLD:
+            available = [p.available for p in positions.values() if p.sku_id == c.sku_id]
+            out = bool(available) and sum(available) <= 0
+            for code, message, evidence, action in cold_alerts(policy, phase, state, out, risks[c.sku_id]):
+                yield finding("活动", c.name, code, 0, message, [evidence], [action],
+                              "冷启动止损检查", "critical")
 
 
-def current(db, days=30, end=None):
-    now = datetime.now(BRT)
+def current(db, days=30, end=None, now=None, stages=None):
+    now = now or datetime.now(BRT)
     end = end or now.date()
-    facts = evaluate(db, end - timedelta(days=days - 1), end, now)
+    facts = evaluate(db, end - timedelta(days=days - 1), end, now, stages if stages is not None else {})
     return sorted(facts, key=lambda x: (x.objectType, -x.priority))
 
 
@@ -150,3 +180,16 @@ def refresh(db):
     rows = current(db)
     db.execute(delete(Insight).filter_by(**scope()))
     db.add_all(Insight(**scope(), key=r.id, snapshot=r.model_dump()) for r in rows)
+
+
+def ad_summary(rows, findings, stages):
+    active = {f.object for f in findings if f.objectType == "活动" and f.severity != "info"}
+    stable = {f.object for f in findings if f.objectType == "活动" and f.severity != "info"
+              and stages[f.object] == STABLE}
+    cold = len(active - stable)
+    overall = "暂无广告投入"
+    sales = sum(r["sales"] for r in rows)
+    spend = sum(r["spend"] for r in rows)
+    if spend:
+        overall = f"整体 ROAS {Decimal(sales) / spend:.2f}"
+    return f"{overall} · 稳定盈利期 {len(stable)} 条需处理，冷启动 {cold} 条触发止损或履约提醒。"

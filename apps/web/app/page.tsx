@@ -1,4 +1,5 @@
 "use client"
+import { useOperations } from "@/components/local-operations"
 import Link from "next/link"
 import {
   AlarmClock,
@@ -28,9 +29,10 @@ export default function Home() {
   const [rules] = useLocal("p2.rules", defaultRules)
   const [tickets] = useLocal<Record<string, { state: string }>>("v5.tickets", {})
   const [log] = useLocal<Change[]>("v6.ads", [])
-  const health = stockHealth(rules)
-  const inventory = health.flatMap((x) => x.findings.slice(0, 1)).sort(byPriority)
-  const trouble = analyzeAds(reports(), health, log).flatMap((x) => (x.highCost && x.issue ? [x.issue] : []))
+  const api = useOperations()
+  const health = api ? [] : stockHealth(rules)
+  const inventory = api ? api.findings.filter((x,i,all) => x.objectType === "SKU" && all.findIndex(f => f.object.split(" · ")[0] === x.object.split(" · ")[0]) === i) : health.flatMap((x) => x.findings.slice(0, 1)).sort(byPriority)
+  const trouble = api ? api.adTodos : analyzeAds(reports(), health, log).flatMap((x) => (x.highCost && x.issue ? [x.issue] : []))
   const urgent = jobs.filter((j) => j.urgent)
   const pending = jobs.filter(active)
   const byQueue = (q: number) => pending.filter((j) => j.queue === q).length
@@ -44,11 +46,11 @@ export default function Home() {
       inventory[0]?.suggestedAction[0].button,
     ],
     [
-      "高花费低产出广告",
-      trouble.length,
+      api ? "广告阶段提醒" : "稳定盈利期广告提醒",
+      api?.adCount ?? trouble.length,
       "/bi/ads?risk=high",
       ChartNoAxesCombined,
-      "近 30 天 · " + trouble[0]?.suggestedAction[0].button,
+      api?.adHint ?? "近 30 天 · " + trouble[0]?.suggestedAction[0].button,
     ],
   ] as const
   const other = [
@@ -57,14 +59,14 @@ export default function Home() {
     ["待打单", byQueue(3), "/orders/print", Printer, "取面单 / 打印"],
     [
       "售后超时",
-      support.cases.filter((t) => (tickets[t.id]?.state || t.state) === "超时").length,
+      api?.late ?? support.cases.filter((t) => (tickets[t.id]?.state || t.state) === "超时").length,
       "/aftersales?risk=late",
       Headset,
       "跟进买家",
     ],
     [
       "同步失败",
-      readMock("workbench").issues.filter((x) => x[1].includes("同步失败")).length,
+      api?.syncFailures ?? readMock("workbench").issues.filter((x) => x[1].includes("同步失败")).length,
       "/inventory/sync?risk=sync",
       RefreshCw,
       "核对库存来源",
@@ -76,7 +78,7 @@ export default function Home() {
     <main className="desk">
       <div className="title6">
         <h1>今日行动台</h1>
-        <small>HLSBRASIL · 巴西站</small>
+        <small>{api?.store ?? "HLSBRASIL"} · 巴西站</small>
         <span className="dim6 push6">巴西时间 UTC−3　{brt(now)}</span>
       </div>
 

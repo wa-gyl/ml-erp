@@ -1,4 +1,5 @@
 "use client"
+import { useOperations } from "@/components/local-operations"
 import { Suspense, useState } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import Link from "next/link"
@@ -10,7 +11,7 @@ import { Job, useJobs, active, remaining, risks } from "@/lib/risk"
 import { brt, hint } from "@/lib/demo"
 import { queues } from "@/lib/bi-nav"
 import { Order, queueNames, queuePaths } from "@/lib/operations"
-import { stock } from "@/lib/stock-health"
+import { stock as demoStock } from "@/lib/stock-health"
 import { authorized, names, pathFor, Key } from "@/lib/integrations"
 import { advance, nextAction, next, block, stages } from "@/lib/fulfillment"
 import { product } from "@/lib/adapter"
@@ -25,6 +26,8 @@ const status = (j: Job) =>
 const label = (j: Job) => (j.printed ? "已打印" : j.label ? "已取面单" : "待取面单")
 const batch = ["开票", "打单", "发货"]
 function Orders() {
+  const api = useOperations()
+  const stock = api?.stock ?? demoStock
   const path = usePathname(),
     params = useSearchParams()
   const queue = queuePaths.indexOf(path.split("/")[2] || "")
@@ -84,9 +87,9 @@ function Orders() {
     ...change,
     steps: [...(j.steps || []), { action, at: brt(Date.now()), failed: false }],
   })
-  async function perform(action: string, items: Job[], retry = false) {
+  async function perform(action: string, items: Job[], retry = false, value = "") {
     if (busy || !items.length) return
-    if (!window.confirm("确认对 " + items.length + " 单" + (retry ? "重试" : "执行") + action + "？" + hint))
+    if (!window.confirm(api ? "提交 " + items.length + " 单" + action + "审批？批准后仅在本地生效。" : "确认对 " + items.length + " 单" + (retry ? "重试" : "执行") + action + "？" + hint))
       return
     run(true)
     const key =
@@ -97,6 +100,19 @@ function Orders() {
           : action === "推仓"
             ? "warehouse"
             : undefined
+    if (api) {
+      const result: Result[] = []
+      for (const j of items) {
+        const id = api.jobs.find(x => x.id === j.id)!.dbId
+        const reason = await api.submit("order", id, action, value, retry)
+        result.push({id:j.id, reason, key:reason.includes("授权") ? key : undefined})
+      }
+      setLast(action)
+      report(result)
+      select([])
+      run(false)
+      return
+    }
     const permitted = !key || (await authorized(key).catch(() => false))
     const updated = { ...changes }
     const result: Result[] = []
@@ -141,7 +157,7 @@ function Orders() {
         case "分仓":
           return choose(j.id)
         default:
-          return perform(nextAction(j), [j], button === "重试")
+          return perform(api && button !== "重试" ? button : nextAction(j), [j], button === "重试")
       }
     }
     return (
@@ -155,7 +171,7 @@ function Orders() {
     <main className="desk orders6">
       <div className="title6">
         <h1>订单履约</h1>
-        <small>巴西时间 UTC−3 · {urgentMinutes / 60} 小时内到期视为紧急</small>
+        <small>巴西时间 UTC−3 · {(api?.urgentMinutes ?? urgentMinutes) / 60} 小时内到期视为紧急</small>
         <Link className="link6 push6" href={focus ? "/orders?risk=all" : "/orders"}>
           {focus ? "查看全部待履约" : "返回优先处理"}
         </Link>
@@ -248,7 +264,7 @@ function Orders() {
           <div className="result6" role="status">
             <div className="row6">
               <b>{last}结果</b>
-              {!failed.length && <small>已完成</small>}
+              {api ? <Link className="link6" href="/approvals">已提交审批 {results.length - failed.length} 单 →</Link> : !failed.length && <small>已完成</small>}
               {failed.length > 0 && <b className="red6">失败 {failed.length}</b>}
               {failed.length > 0 && (
                 <button
@@ -331,7 +347,7 @@ function Orders() {
                     </button>
                   </td>
                   <td>
-                    {product(j.sku).name}
+                    {api ? api.jobs.find(x => x.id === j.id)?.itemName : product(j.sku).name}
                     <small>
                       {j.sku} × {j.qty}
                     </small>
@@ -349,7 +365,7 @@ function Orders() {
                       <button
                         className="link6"
                         onClick={() =>
-                          window.confirm("确认恢复待分配？" + hint) &&
+                          api ? perform("恢复待分配", [j]) : window.confirm("确认恢复待分配？" + hint) &&
                           save({ ...changes, [j.id]: patch(j, { queue: 0 }, "恢复待分配") })
                         }
                       >
@@ -390,6 +406,10 @@ function Orders() {
                     className="btn6 blue6 push6"
                     disabled={x.available < moving.qty}
                     onClick={() => {
+                      if (api) {
+                        choose("")
+                        return void perform("分仓", [moving], false, x.warehouse)
+                      }
                       save({
                         ...changes,
                         [moving.id]: patch(
@@ -429,6 +449,7 @@ function Orders() {
               const line = String(new FormData(e.currentTarget).get("line")).trim()
               if (!line) return
               const j = jobs.find((x) => x.id === address)!
+              if (api) { edit(""); return void perform("补地址", [j], false, line) }
               save({ ...changes, [address]: patch(j, { addressMissing: false, street: line }, "补地址") })
               edit("")
               report([])
@@ -448,6 +469,7 @@ function Orders() {
             choose(picked.id)
           }}
           hold={() => {
+            if (api) { show(""); return void perform("搁置", [picked]) }
             if (!window.confirm("确认搁置该订单？" + hint)) return
             save({ ...changes, [picked.id]: patch(picked, { queue: 6 }, "搁置") })
             show("")
@@ -468,8 +490,10 @@ function OrderDrawer({
   move: () => void
   hold: () => void
 }) {
-  const ticket = support.cases.find((t) => t.id === j.id)
-  const item = product(j.sku)
+  const api = useOperations()
+  const record = api?.jobs.find(x => x.id === j.id)
+  const ticket = api ? record?.ticket : support.cases.find((t) => t.id === j.id)
+  const item = record ? {name:record.itemName, photo:null} : product(j.sku)
   const file =
     "模拟 NF-e · 非有效发票\n订单 " +
     j.id +
@@ -483,7 +507,7 @@ function OrderDrawer({
     <Drawer title={"订单详情 · " + j.id} close={close}>
       <div className="sheetBody">
         <div className="row6">
-          <Image src={"/products/" + item.photo + ".jpg"} alt={item.name} width={48} height={48} />
+          {item.photo != null && <Image src={"/products/" + item.photo + ".jpg"} alt={item.name} width={48} height={48} />}
           <div>
             <b>{item.name}</b>
             <small>
@@ -504,7 +528,7 @@ function OrderDrawer({
           {j.name}　{j.city}　{j.addressMissing ? "地址待补齐" : j.street}
         </div>
         <div>
-          预计送达　{j.eta || "接口未接入"}　·　{ticket?.shipping || queueNames[j.queue]}
+          预计送达　{j.eta || "接口未接入"}　·　{(ticket && "shipping" in ticket && String(ticket.shipping)) || queueNames[j.queue]}
         </div>
         <div>
           分仓结果　{j.queue === 0 ? "未分配" : j.warehouse}　{j.task}　库存 {j.available} / {j.qty}
@@ -546,7 +570,7 @@ function OrderDrawer({
             <button className="btn6" onClick={hold}>
               搁置
             </button>
-            <small>{hint}</small>
+            <small>{api ? "批准后在本地生效" : hint}</small>
           </div>
         )}
       </div>

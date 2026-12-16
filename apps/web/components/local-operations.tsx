@@ -1,83 +1,126 @@
 "use client"
-import { useState } from "react"
+import { createContext, useContext, useEffect, useState } from "react"
+import { usePathname } from "next/navigation"
+import type { Job } from "@/lib/risk"
+import type { Config, Daily, Change, Metrics } from "@/lib/ads"
 import type { Insight } from "@/lib/insights/rules"
 
-export function LocalOperations({ exit }: { exit: () => void }) {
-  const [rows, setRows] = useState<Insight[] | null>(null)
-  const [kind, select] = useState("订单")
-  const [error, warn] = useState("")
-  const [busy, setBusy] = useState(false)
+type Approval = {
+  id: number; subject: string; action: string; status: "pending" | "approved" | "rejected"
+  before: Record<string, unknown>; after: Record<string, unknown>
+  requested_by: string; decided_by: string; created_at: string; decided_at: string
+}
+type Policy = {
+  strategy:string; started:string | null; target_roas:string | null; loss_limit:string | null
+  watch_days:number | null; goal_orders:number | null; goal_reviews:number | null
+  ctr_floor:string | null; cvr_floor:string | null
+}
+export type Stage = {
+  source:string | null; policy:Policy; listing:string | null; options:Record<string,Policy | null>
+  progress:{missing:string[]; elapsed:number; days:number | null; loss:string | null; orders:number | null; reviews:number | null}
+}
+type Workspace = {
+  store: string; now: number; end: string
+  report:{ current:Metrics; previous:Metrics; diff:Record<keyof Metrics,number|null>; complete:boolean; daily:(Metrics & {date:string})[] }
+  asOf:string; adCount:number; adConclusion: string; adTodos: Insight[]; adHint:string; urgentMinutes: number
+  jobs: (Job & { dbId: number; itemName: string; ticket?: {type: string; request: string; state: string} })[]
+  stock: {sku: string; warehouse: string; available: number; mapped: boolean}[]
+  late: number; syncFailures: number
+  configs: (Config & { productAds: {
+    target:string|null; sharedEligible:boolean; observation:string; tips:string[]
+    economics:{profit:string; margin:string; breakEven:string|null; lower?:string; upper?:string}|null
+  }; metrics:Metrics; available:number; stage:Stage; dbId: number; negative: boolean; restock: number })[]
+  rows: (Daily & {dbId: number})[]
+  history: (Change & {dbId: number})[]
+  findings: Insight[]
+}
+type Period = {length: number; end: string; preset: number}
+type Operations = Workspace & {
+  approvals: Approval[]
+  period: Period
+  range: (period: Period) => void
+  submit: (kind: "campaign" | "order", key: number, action: string, value?: string, retry?: boolean) => Promise<string>
+  strategy: (id:number, level:string, body:object)=>Promise<string>
+  decide: (id: number, approve: boolean) => Promise<string>
+  exit: () => void
+}
+const Context = createContext<Operations | null>(null)
+export const useOperations = () => useContext(Context)
 
-  async function load(form: HTMLFormElement) {
-    const password = new FormData(form).get("password")
-    form.reset()
-    warn("")
-    setBusy(true)
+async function request<T>(path: string, body?: object, signal?: AbortSignal, method = "POST"): Promise<T> {
+  const response = await fetch("/api/v1/" + path, {
+    cache: "no-store", signal,
+    method: body ? method : "GET",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+  const result = await response.json()
+  if (!response.ok) throw new Error(response.status === 401 ? (body ? "请核对登录凭证后重新登录" : "请使用 owner 账号登录本地 API") :
+    response.status < 500 ? result.message : "本地服务暂不可用，请稍后重试")
+  return result
+}
+function message(error: unknown) {
+  return error instanceof Error && /[\u4e00-\u9fff]/.test(error.message) ? error.message : "连接失败，请检查本地 API 后重试"
+}
+
+export function LocalOperations({children, exit}: {children: React.ReactNode; exit: () => void}) {
+  const path = usePathname()
+  const [period, range] = useState<Period>()
+  const [version, reload] = useState(0)
+  const [error, warn] = useState("")
+  const [data, set] = useState<Workspace & { approvals: Approval[]; query: string }>()
+  const selected = path === "/bi/ads" ? period : undefined
+  const query = "ops/workspace" + (selected ? "?days=" + selected.length + "&end=" + selected.end : "")
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    function load() {
+      Promise.all([request<Workspace>(query, undefined, signal), request<Approval[]>("ops/approvals", undefined, signal)])
+        .then(([snapshot, approvals]) => {
+          if (!signal.aborted) {
+            set({ ...snapshot, approvals, query })
+            warn(snapshot.store ? "" : "尚未初始化店铺，请先导入本地数据")
+          }
+        }).catch(e => { if (!signal.aborted) warn(message(e)) })
+    }
+    load()
+    const timer = setInterval(load, 60000)
+    return () => { clearInterval(timer); controller.abort() }
+  }, [query, version, path])
+
+  async function submit(path: string, body: object, method = "POST") {
     try {
-      const login = await fetch("/api/v1/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: "owner", password }),
-      })
-      if (!login.ok) {
-        warn(login.status === 401 ? "密码错误，请重新输入。" : "请检查本地 owner 登录配置。")
-        return
-      }
-      const { access_token } = await login.json()
-      const result = await fetch("/api/v1/ops/insights", {
-        cache: "no-store",
-        headers: { Authorization: "Bearer " + access_token },
-      })
-      if (!result.ok) throw new Error()
-      setRows(await result.json())
-    } catch {
-      warn("无法读取本地数据，请确认 API 与数据库已启动。")
-    } finally {
-      setBusy(false)
+      await request("ops/" + path, body, undefined, method)
+      reload(x => x + 1)
+      return ""
+    } catch (e) {
+      const text = message(e)
+      if (text.includes("登录")) warn(text)
+      return text
     }
   }
-
-  const visible = rows?.filter((i) => i.objectType === kind)
-  return (
-    <main className="desk">
-      <div className="title6">
-        <h1>本地 API · 规则洞察</h1>
-        <small>只读快照 · 广告近 30 天 · 不连接外部平台</small>
-        <button className="btn6 push6" onClick={exit}>返回演示模式</button>
-      </div>
-      {error && <p role="alert" className="cap6 red6">{error}</p>}
-      {!rows ? (
-        <form className="box6 cap6 row6" onSubmit={(e) => {
-          e.preventDefault()
-          void load(e.currentTarget)
-        }}>
-          <label>owner 密码　<input required name="password" type="password" autoComplete="current-password" /></label>
-          <button className="btn6 blue6" disabled={busy}>登录并读取</button>
-        </form>
-      ) : (
-        <section className="box6">
-          <div className="tabs6">
-            {["订单", "活动", "SKU"].map(t => (
-              <button key={t} aria-pressed={kind === t} onClick={() => select(t)}>{t}</button>
-            ))}
-            <button className="push6" onClick={() => setRows(null)}>退出只读视图</button>
-          </div>
-          {visible?.length ? (
-            <table>
-              <thead><tr><th>对象</th><th>规则</th><th>建议</th><th>影响</th></tr></thead>
-              <tbody>
-                {visible.map(i => (
-                  <tr key={i.id}>
-                    <td>{i.object}</td><td>{i.message}</td>
-                    <td>{i.severity === "info" ? "仅提示" : i.suggestedAction.map(a => a.button).join(" / ")}</td>
-                    <td>{i.estimatedImpact}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : <p className="cap6">当前没有此类洞察，请确认已导入本地数据。</p>}
-        </section>
-      )}
-    </main>
-  )
+  if (error || !data || data.query !== query) return <main className="desk">
+    <div className="title6"><h1>本地 API · 店铺运营</h1>
+      <button className="btn6 push6" onClick={exit}>返回演示模式</button></div>
+    {error ? <form className="box6 cap6 row6" onSubmit={async e => {
+      e.preventDefault()
+      const password = new FormData(e.currentTarget).get("password")
+      e.currentTarget.reset()
+      try {
+        await request("settings/session", {username: "owner", password})
+        reload(x => x + 1)
+      } catch (err) { warn(message(err)) }
+    }}>
+      <label>owner 密码　<input required name="password" type="password" autoComplete="current-password" /></label>
+      <button className="btn6 blue6">登录并读取</button>
+      <span role="alert">{error}</span>
+      <button type="button" className="btn6" onClick={() => reload(x => x+1)}>重新读取</button>
+    </form> : "正在读取店铺数据…"}
+  </main>
+  return <Context.Provider value={{...data, exit, range,
+    period: selected ?? {length:30, end:data.end, preset:30},
+    submit: (kind,key,action,value="",retry=false) => submit("approvals", {kind,key,action,value,retry}),
+    strategy: (id,level,body) => submit("campaigns/" + id + "/strategy/" + level, body, "PUT"),
+    decide: (id, approve) => submit("approvals/" + id + "/decision", {approve}),
+  }}>{children}</Context.Provider>
 }

@@ -7,8 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StrictBool, model_validator
 from sqlalchemy.orm import Session
 
-from app.agents.advisor import OfflineAdvisor
-from app.auth import Input, approved, owner
+from app.agents.advisor import Advice, OfflineAdvisor
+from app.auth import Input
+from app.routers.integration import user
+from app.models.operations import OperationApproval
+from app.services.approval import lock_store, locked, plan
+from app.services.workspace import workspace
+from app.services.strategy import Policy
 from app.db import session
 from app.models.inventory import Warehouse
 from app.models.operations import Audit, Campaign, Daily, Position, Step, Store, Ticket
@@ -16,9 +21,9 @@ from app.models.orders import Order
 from app.scope import scope, scoped
 from app.services.insights import BRT, Finding, current, refresh
 
-router = APIRouter(prefix="/api/v1/ops", tags=["本地运营"], dependencies=[Depends(owner)])
+router = APIRouter(prefix="/api/v1/ops", tags=["本地运营"], dependencies=[Depends(user)])
 DB = Annotated[Session, Depends(session)]
-Write = [Depends(approved)]
+
 Count = Annotated[int, Field(ge=0, le=2147483647, strict=True)]
 Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 Days = Annotated[int, Query(ge=1, le=366)]
@@ -38,12 +43,25 @@ class CampaignView(Identity):
     sku_id: int
     name: str
     paused: bool
+    target_metric: Literal["ROAS", "ACOS"] | None
+    target_value: Decimal | None
+    daily_budget: Decimal
+    launched_on: date | None
+    adjusted_on: date | None
     bid: Decimal
     budget: Decimal
     targeting: dict
 
 
 class Metrics(Input):
+    exhausted_early: StrictBool | None = None
+    purchase: Amount | None = None
+    inbound: Amount | None = None
+    commission: Amount | None = None
+    last_mile: Amount | None = None
+    packing: Amount | None = None
+    return_loss: Amount | None = None
+    reviews: Count | None = None
     impressions: Count
     clicks: Count
     orders: Count
@@ -143,22 +161,6 @@ class Hold(Input):
     hold: StrictBool
 
 
-def locked(db, model, key):
-    if not db.scalar(scoped(Store).with_for_update()):
-        raise HTTPException(409, "请先初始化本地店铺")
-    row = db.scalar(scoped(model).filter_by(id=key).with_for_update())
-    if not row:
-        raise HTTPException(404, "记录不存在")
-    return row
-
-
-def commit(db, action, subject, before, after):
-    db.add(Audit(**scope(), actor="owner", action=action, subject=str(subject),
-                 changes={"before": before, "after": after}))
-    refresh(db)
-    db.commit()
-
-
 @router.get("/stores", response_model=list[Shop])
 def stores(db: DB):
     return db.scalars(scoped(Store)).all()
@@ -217,8 +219,12 @@ def insights(db: DB, days: Days = 30, end: date | None = None,
 
 
 @router.get("/advisor")
-def advisor():
-    return OfflineAdvisor().advise([])
+def advisor(db: DB):
+    facts = current(db)
+    result = OfflineAdvisor().advise(facts)
+    if isinstance(result, Advice) and not set(result.evidenceIds) <= {f.id for f in facts}:
+        raise HTTPException(422, "建议缺少可核验的依据")
+    return result
 
 
 @router.get("/audit", response_model=list[AuditView])
@@ -226,60 +232,127 @@ def audit(db: DB):
     return db.scalars(scoped(Audit).order_by(Audit.id.desc()).limit(50)).all()
 
 
-@router.patch("/campaigns/{key}", dependencies=Write, response_model=CampaignView)
-def campaign_state(key: int, data: Pause, db: DB):
-    row = locked(db, Campaign, key)
-    before = row.paused
-    row.paused = data.paused
-    commit(db, "campaign.paused", key, before, row.paused)
-    return row
+class Proposal(Input):
+    kind: Literal["campaign", "order"]
+    key: int
+    action: str = Field(min_length=1, max_length=24)
+    value: str = Field(default="", max_length=200)
+    retry: StrictBool = False
 
 
-@router.put("/campaigns/{key}/daily/{day}", dependencies=Write, response_model=DailyView)
-def record_metrics(key: int, day: date, data: Metrics, db: DB):
-    locked(db, Campaign, key)
-    row = db.scalar(scoped(Daily).filter_by(campaign_id=key, date=day))
-    before = Metrics.model_validate(row, from_attributes=True).model_dump(mode="json") if row else None
-    if not row:
-        row = Daily(**scope(), campaign_id=key, date=day)
+class Decision(Input):
+    approve: StrictBool
+
+
+class ApprovalView(Identity):
+    kind: str
+    key: int
+    subject: str
+    action: str
+    before: dict
+    after: dict
+    status: str
+    requested_by: str
+    created_at: datetime
+    decided_by: str | None
+    decided_at: datetime | None
+
+
+def log(db, a):
+    db.add(Audit(**scope(), actor=a.decided_by or a.requested_by, action=a.action, subject=a.subject,
+                 changes=dict(approval_id=a.id, status=a.status, before=a.before, after=a.after)))
+
+
+def submit(db, kind, key, action, command):
+    lock_store(db)
+    _, subject, before, after = plan(db, kind, key, action, command)
+    pending = scoped(OperationApproval).filter_by(kind=kind, status="pending", subject=subject)
+    if kind != "strategy":
+        pending = pending.filter_by(key=key)
+    if db.scalar(pending):
+        raise HTTPException(409, "已有待审单，请先到审批中心处理")
+    a = OperationApproval(**scope(), kind=kind, key=key, subject=subject, action=action,
+                          before=before, after=after, command=command, status="pending", requested_by="owner")
+    db.add(a)
+    db.flush()
+    log(db, a)
+    db.commit()
+    return a
+
+
+@router.get("/approvals", response_model=list[ApprovalView])
+def approvals(db: DB):
+    return db.scalars(scoped(OperationApproval).order_by(OperationApproval.id.desc())).all()
+
+
+@router.put("/campaigns/{key}/strategy/{level}", status_code=202, response_model=ApprovalView)
+def change_strategy(key: int, level: Literal["SKU", "链接", "活动"], data: Policy, db: DB):
+    """全量替换该层打法。未设时继承下一层。"""
+    return submit(db, "strategy", key, "调整打法", dict(level=level, policy=data.model_dump(mode="json")))
+
+
+@router.post("/approvals", status_code=202, response_model=ApprovalView)
+def propose(data: Proposal, db: DB):
+    return submit(db, data.kind, data.key, data.action, dict(value=data.value, retry=data.retry))
+
+
+@router.post("/approvals/{key}/decision", response_model=ApprovalView)
+def decide(key: int, data: Decision, db: DB, actor=Depends(user)):
+    lock_store(db)
+    a = locked(db, OperationApproval, key)
+    if a.status != "pending":
+        raise HTTPException(409, "审批单已处理，请刷新")
+    if data.approve:
+        row, subject, before, after = plan(db, a.kind, a.key, a.action, a.command)
+        if (subject, before, after) != (a.subject, a.before, a.after):
+            raise HTTPException(409, "原值已变化，请拒绝旧单并重新提交")
+        for field, value in after.items():
+            if before.get(field) != value:
+                if value is not None and row.__table__.c[field].type.python_type is Decimal:
+                    value = Decimal(value)
+                if field == "started" and value:
+                    value = date.fromisoformat(value)
+                setattr(row, field, value)
+        if a.kind == "campaign" and a.action in ("调整目标 ROAS", "改预算"):
+            row.adjusted_on = datetime.now(BRT).date()
         db.add(row)
-    for name, value in data.model_dump().items():
-        setattr(row, name, value)
-    commit(db, "campaign.daily", f"{key}/{day}", before, data.model_dump(mode="json"))
-    return row
+        if a.kind == "order":
+            db.add(Step(**scope(), order_id=a.key, queue=row.queue, action=a.action, failed=False))
+    a.status = "approved" if data.approve else "rejected"
+    a.decided_by, a.decided_at = actor, datetime.now(BRT)
+    log(db, a)
+    if data.approve:
+        refresh(db)
+    db.commit()
+    return a
 
 
-@router.put("/inventory/{key}", dependencies=Write, response_model=InventoryView)
+@router.patch("/campaigns/{key}", status_code=202, response_model=ApprovalView)
+def campaign_state(key: int, data: Pause, db: DB):
+    return submit(db, "campaign", key, "暂停" if data.paused else "恢复", {})
+
+
+@router.put("/campaigns/{key}/daily/{day}", status_code=202, response_model=ApprovalView)
+def record_metrics(key: int, day: date, data: Metrics, db: DB):
+    return submit(db, "daily", key, "campaign.daily", dict(date=day.isoformat(), metrics=data.model_dump(mode="json", exclude_unset=True)))
+
+
+@router.put("/inventory/{key}", status_code=202, response_model=ApprovalView)
 def record_balance(key: int, data: Balance, db: DB):
-    row = locked(db, Position, key)
-    before = dict(available=row.available, transit=row.transit)
-    row.available, row.transit = data.available, data.transit
-    commit(db, "inventory.balance", key, before, data.model_dump())
-    return row
+    return submit(db, "inventory", key, "inventory.balance", data.model_dump())
 
 
-@router.patch("/tickets/{key}", dependencies=Write, response_model=TicketView)
+@router.patch("/tickets/{key}", status_code=202, response_model=ApprovalView)
 def ticket_state(key: int, data: TicketState, db: DB):
-    row = locked(db, Ticket, key)
-    before = row.state
-    row.state = data.state
-    commit(db, "ticket.state", key, before, row.state)
-    return row
+    return submit(db, "ticket", key, "ticket.state", data.model_dump())
 
 
-@router.patch("/orders/{key}/hold", dependencies=Write, response_model=OrderView)
+@router.patch("/orders/{key}/hold", status_code=202, response_model=ApprovalView)
 def hold_order(key: int, data: Hold, db: DB):
-    row = locked(db, Order, key)
-    if not row.number or row.queue == 5 or (row.queue == 6) == data.hold:
-        raise HTTPException(409, "当前订单状态不允许此操作")
-    before = row.queue
-    if data.hold:
-        row.queue = 6
-    else:
-        previous = db.scalar(scoped(Step).filter_by(order_id=key).where(Step.queue != 6)
-                             .order_by(Step.id.desc()).limit(1))
-        row.queue = previous.queue if previous else 0
-    db.add(Step(**scope(), order_id=key, queue=row.queue,
-                action="搁置" if data.hold else "恢复", failed=False))
-    commit(db, "order.hold", key, before, row.queue)
-    return row
+    return submit(db, "order", key, "搁置" if data.hold else "恢复", {})
+
+
+@router.get("/workspace")
+def seller_workspace(db: DB, days: Days = 30, end: date | None = None):
+    """店铺运营视图。广告金额为分，含上一个等长周期，订单时间为毫秒时间戳。"""
+    return workspace(db, days, end)
