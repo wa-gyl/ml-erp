@@ -40,7 +40,7 @@ type Operations = Workspace & {
   period: Period
   range: (period: Period) => void
   submit: (kind: "campaign" | "order", key: number, action: string, value?: string, retry?: boolean) => Promise<string>
-  propose: (path:string, body:object, method?:string)=>Promise<string>
+  propose: (path:string, body:object, method?:string, requestId?:string)=>Promise<string>
   strategy: (id:number, level:string, body:object)=>Promise<string>
   decide: (id: number, approve: boolean) => Promise<string>
   exit: () => void
@@ -48,11 +48,11 @@ type Operations = Workspace & {
 const Context = createContext<Operations | null>(null)
 export const useOperations = () => useContext(Context)
 
-export async function request<T>(path: string, body?: object, signal?: AbortSignal, method = "POST"): Promise<T> {
+export async function request<T>(path: string, body?: object, signal?: AbortSignal, method = "POST", requestId?: string): Promise<T> {
   const response = await fetch("/api/v1/" + path, {
     cache: "no-store", signal,
     method: body ? method : "GET",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(requestId ? {"Idempotency-Key":requestId} : {}) },
     body: JSON.stringify(body),
   })
   const result = await response.json()
@@ -89,9 +89,9 @@ export function LocalOperations({children, exit}: {children: React.ReactNode; ex
     return () => { clearInterval(timer); controller.abort() }
   }, [query, version, path])
 
-  async function submit(path: string, body: object, method = "POST") {
+  async function submit(path: string, body: object, method = "POST", requestId?: string) {
     try {
-      await request(path, body, undefined, method)
+      await request(path, body, undefined, method, requestId)
       reload(x => x + 1)
       return ""
     } catch (e) {

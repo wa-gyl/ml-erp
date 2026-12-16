@@ -10,7 +10,7 @@ make migrate
 
 访问 [首页](http://localhost:8080/) 和 [健康检查](http://localhost:8080/healthz)。正常时返回 HTTP 200 和 status、version、db 三个字段。健康检查执行 SELECT 1，不依赖表迁移。直接执行 docker compose up 也可启动服务，首次仍需另行迁移。
 
-仅在开发演示库运行 `make seed` 导入本地样本。默认仍用浏览器演示模式。点顶栏「切换本地 API」并使用下方单 owner 配置登录，即可在今日行动台、广告流量、订单履约、商品与定价、库存管理和售后消息使用数据库事实与规则洞察，并在审批中心处理变更。详见 [后端第三阶段](docs/backend-m3.md)、[后端第二阶段](docs/backend-m2.md)、 [后端第一阶段](docs/backend-m1.md)、[OpenAPI](http://localhost:8080/docs) 和 [UI v6](docs/UI-v6.md)。
+仅在开发演示库运行 `make seed` 导入本地样本。默认仍用浏览器演示模式。点顶栏「切换本地 API」并使用下方单 owner 配置登录，即可在今日行动台、广告流量、订单履约、商品与定价、库存管理、售后消息、采购、FULL 仓费用、利润登记和店铺设置使用数据库事实与规则洞察，并在审批中心处理变更。详见 [后端第四阶段](docs/backend-m4.md)、[后端第三阶段](docs/backend-m3.md)、[后端第二阶段](docs/backend-m2.md)、 [后端第一阶段](docs/backend-m1.md)、[OpenAPI](http://localhost:8080/docs) 和 [UI v6](docs/UI-v6.md)。
 
 ## 验证与停止
 
@@ -43,7 +43,7 @@ make migrate
 
 首次启动并迁移后，在交互终端运行 `docker compose exec api python -m app.auth`，输入 12 至 256 字符的 owner 密码。把生成的三行替换到本地 .env 对应变量，运行 `docker compose up -d --wait api`。不提供默认密码。请单独备份 ML_TOKEN_KEY，已有凭证时不可直接换密钥。未配置 ML 参数不影响 SKU 接口。
 
-运营、SKU 和库存接口支持同源 owner 会话或 Bearer JWT。业务写入返回 202 创建待审单，须在审批中心单独批准。X-Owner-Approve 无法放行。登录令牌一小时过期。单 owner 可分两步处理。不得传入 tenant_id、store_id。
+运营、SKU、库存和设置接口支持同源 owner 会话或 Bearer JWT。业务写入返回 202 创建待审单，须在审批中心单独批准。X-Owner-Approve 无法放行。登录令牌一小时过期。单 owner 可分两步处理。不得传入 tenant_id、store_id。
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
@@ -102,10 +102,10 @@ make migrate
 - 普通失败首次尝试后最多再试三次，死信由管理员在服务端排查。版本冲突与失效链接立即停止，不盲重试。回执或后续快照不符显示推送未生效。本阶段不自动恢复进程中断时遗留的 pending 操作，需要人工核对。
 - 执行 `docker compose exec -T api python -m pytest -q tests/test_inventory.py tests/test_inventory_mcp.py` 单独验证库存逻辑和 MCP 契约。
 
-## UI v3 · 设置与模拟授权
+## 本地设置与模拟授权
 
-使用完整 Compose 环境，执行 `make up` 和 `make migrate`。按上方「单 owner API」配置 OWNER_PASSWORD_HASH、JWT_SECRET 与 ML_TOKEN_KEY。前往 [设置](http://localhost:8080/settings) 输入 owner 密码。页面通过仅限设置路径的一小时 HttpOnly Cookie 登录，写入沿用 owner 显式批准。本站使用本地样本，请勿录入生产密钥或真实证书。
+使用完整 Compose 环境，执行 `make up` 和 `make migrate`。按上方「单 owner API」配置 OWNER_PASSWORD_HASH、JWT_SECRET 与 ML_TOKEN_KEY。在顶栏切换到本地 API 并登录 owner，再前往 [设置](http://localhost:8080/settings)。保存、模拟 OAuth 和测试连接分别提交审批单，在审批中心单独批准后执行。本站使用本地样本，请勿录入生产密钥或真实证书。
 
 - 店铺与平台保存后点击 OAuth 授权，模拟有效期为 6 小时。NF-e 和海外仓需保存后测试连接成功。重新保存会撤销旧验证状态。密钥留空时沿用加密原值。
-- NF-e 使用本地测试 PFX / P12 文件（最多 1 MB），读取其中的证书到期日。证书密码仅用于解析，不入库。测试连接可选择模拟超时或凭证无效，等待 1.5 秒后在卡片内显示结果。所有授权、连接、开票、面单与推仓均不访问外部服务。
+- NF-e 使用本地测试 PFX / P12 文件（最多 1 MB），读取其中的证书到期日。证书密码仅用于解析，不入库。测试连接可选择模拟超时或凭证无效，批准后在卡片内显示结果。所有授权、连接、开票、面单与推仓均不访问外部服务。
 - 订单页的开票依赖 NF-e，取面单依赖 Mercado Livre，推仓和 3PL 依赖海外仓。取面单和推仓在「更多」中。业务页只查询授权布尔值。

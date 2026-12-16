@@ -1,5 +1,6 @@
 import base64
 import json
+from hashlib import sha256
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
@@ -14,6 +15,7 @@ from app.config import settings
 from app.models.integration import IntegrationCheckLog, IntegrationSetting
 from app.scope import scope, scoped
 
+KEYS = ("ml", "invoice", "warehouse")
 Key = Literal["ml", "invoice", "warehouse"]
 Short = Annotated[str, Field(min_length=1, max_length=120)]
 Secret = Annotated[str, Field(min_length=5, max_length=2048)]
@@ -101,12 +103,12 @@ def persist(db, row, data, action, actor, reason=""):
     db.add(row)
     db.add(IntegrationCheckLog(**scope(), key=row.key, actor=actor, action=action,
                                result="失败" if reason else "成功", detail=reason))
-    db.commit()
+    db.flush()
     return public(row, data)
 
 
-def save(db, form, actor):
-    row = db.scalar(scoped(IntegrationSetting).filter_by(key=form.key).with_for_update())
+def prepare(db, form):
+    row = db.scalar(scoped(IntegrationSetting).filter_by(key=form.key))
     old = read(row)
     data = form.model_dump(mode="json", exclude_none=True, exclude={"key"})
     if form.key != "ml":
@@ -127,23 +129,55 @@ def save(db, form, actor):
                 data[field] = old[field]
         else:
             raise HTTPException(422, "请上传 A1 证书")
-    if row is None:
-        row = IntegrationSetting(**scope(), key=form.key)
-    row.status = "unconfigured"
-    row.last_checked_at = None
-    return persist(db, row, data, "保存配置", actor)
+    return {"encrypted": cipher().encrypt(json.dumps(data).encode()).decode(), "revision": revision(row)}
 
 
-def verify(db, key, actor, oauth=False, failure=None):
+def revision(row):
+    return sha256(row.payload_encrypted).hexdigest() if row else None
+
+
+def unpack(command):
+    try:
+        return json.loads(cipher().decrypt(command["encrypted"].encode()))
+    except InvalidToken:
+        raise HTTPException(409, "配置密钥已变化，请拒绝旧单后重新提交") from None
+
+
+def plan_setting(db, index, action, command):
+    key = KEYS[index]
     row = db.scalar(scoped(IntegrationSetting).filter_by(key=key).with_for_update())
+    old = read(row)
+    before = public(row, old)["values"] if row else {}
+    if action == "保存配置":
+        if revision(row) != command["revision"]:
+            raise HTTPException(409, "配置已变化，请重新提交")
+        data = unpack(command)
+        if data == old:
+            raise HTTPException(409, "配置未变化")
+        row = row or IntegrationSetting(**scope(), key=key)
+        after = public(row, data)["values"]
+        after["status"] = "保存后需重新验证"
+    else:
+        if not row:
+            raise HTTPException(409, "请先保存配置")
+        after = {"operation": action, "simulation": FAILURES.get(command.get("failure"), "本地模拟")}
+    before["status"] = row.status
+    return row, key, before, after
+
+
+def execute(db, row, approval, actor):
+    if approval.action == "保存配置":
+        row.status = "unconfigured"
+        row.last_checked_at = None
+        return persist(db, row, unpack(approval.command), approval.action, actor)
+    return verify(db, row, actor, approval.action == "OAuth 授权", approval.command.get("failure"))
+
+
+def verify(db, row, actor, oauth, failure):
+    key = row.key
     data = read(row)
     now = datetime.now(timezone.utc)
     action = "OAuth 授权" if oauth else "测试连接"
-    if not row:
-        db.add(IntegrationCheckLog(**scope(), key=key, actor=actor, action=action,
-                                   result="失败", detail="请先保存配置"))
-        db.commit()
-        raise HTTPException(409, "请先保存配置")
     reason = FAILURES.get(failure, "")
     if oauth:
         data.update(expires_at=(now + timedelta(hours=6)).isoformat(), refreshed_at=now.isoformat())

@@ -3,17 +3,16 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StrictBool, model_validator
 from sqlalchemy.orm import Session
 
 from app.agents.advisor import Advice, OfflineAdvisor
-from app.auth import Input
-from app.routers.integration import user
+from app.auth import Input, user
 from app.models.operations import OperationApproval
 from app.services.approval import lock_store, locked, plan
 from app.services.workspace import workspace
-from app.services import inventory as stock
+from app.services import inventory as stock, integration, ledger
 from app.models.sku import Sku
 from sqlalchemy.exc import IntegrityError
 from app.services.strategy import Policy
@@ -272,15 +271,21 @@ def log(db, a):
                  changes=changes))
 
 
-def submit(db, kind, key, action, command):
+def submit(db, kind, key, action, command, request_id=None):
     lock_store(db)
+    if request_id:
+        request_id = str(request_id)
+        if db.scalar(scoped(OperationApproval).filter_by(request_id=request_id)):
+            raise HTTPException(409, "该请求已提交，请在审批中心核对")
     _, subject, before, after = plan(db, kind, key, action, command)
     pending = scoped(OperationApproval).filter_by(kind=kind, status="pending", subject=subject)
     if kind != "strategy":
         pending = pending.filter_by(key=key)
+    if kind == "entry" and command["book"] != "purchase":
+        pending = pending.filter_by(command=command)
     if db.scalar(pending):
         raise HTTPException(409, "已有待审单，请先到审批中心处理")
-    a = OperationApproval(**scope(), kind=kind, key=key, subject=subject, action=action,
+    a = OperationApproval(**scope(), request_id=request_id, kind=kind, key=key, subject=subject, action=action,
                           before=before, after=after, command=command, status="pending", requested_by="owner")
     db.add(a)
     db.flush()
@@ -339,11 +344,17 @@ def decide(key: int, data: Decision, db: DB, clients: Clients, actor=Depends(use
                 log(db, a)
                 db.commit()
                 raise
-        for field, value in ({} if a.kind in ("sync", "push", "cost") else after).items():
+        if a.kind == "setting":
+            result = integration.execute(db, row, a, actor)
+            a.after = {**result["values"], "status": result["status"]}
+            a.execution_error = result["values"].get("error") or None
+        if a.kind == "entry":
+            row.approval_id = a.id
+        for field, value in ({} if a.kind in ("sync", "push", "cost", "setting") else after).items():
             if before.get(field) != value:
                 if value is not None and row.__table__.c[field].type.python_type is Decimal:
                     value = Decimal(value)
-                if field == "started" and value:
+                if field in ("started", "day") and value:
                     value = date.fromisoformat(value)
                 setattr(row, field, value)
         if a.kind == "campaign" and a.action in ("调整目标 ROAS", "改预算"):
@@ -417,3 +428,22 @@ def stock_room(db: DB):
     return dict(rows=rows, ledger=ledger, total=sum(r["available"] for r in rows),
                 transit=sum(r["transit"] for r in rows), low=sum(r["risk"] for r in rows),
                 missing=sum(not r["mapped"] for r in rows))
+
+
+@router.get("/ledger/{book}")
+def entries(book: ledger.Book, db: DB, start: date | None = None, end: date | None = None,
+            category: str | None = None):
+    return ledger.report(db, book, start, end, category)
+
+
+@router.post("/ledger", status_code=202, response_model=ApprovalView)
+def register(data: Annotated[ledger.Purchase | ledger.Fee | ledger.Profit, Body(discriminator="book")], db: DB):
+    action = {"purchase": "登记采购", "full": "登记 FULL 仓费用", "profit": "登记收入或成本"}[data.book]
+    command = data.model_dump(mode="json", exclude={"request_id"})
+    command["amount"] = f"{data.amount:.2f}"
+    return submit(db, "entry", 0, action, command, data.request_id)
+
+
+@router.patch("/ledger/purchase/{key}", status_code=202, response_model=ApprovalView)
+def receive(key: int, data: ledger.Progress, db: DB):
+    return submit(db, "receipt", key, "更新入库进度", data.model_dump(exclude={"request_id"}), data.request_id)
