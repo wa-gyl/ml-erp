@@ -7,6 +7,7 @@ import { mainMenu, queues, groups, systemMenu } from "@/lib/bi-nav"
 import { Order, orderList } from "@/lib/operations"
 import { useLocal } from "@/lib/local"
 import { hint } from "@/lib/demo"
+import { LocalOperations } from "@/components/local-operations"
 import { ToolFrame } from "./tool-frame"
 
 import "./bi.css"
@@ -19,6 +20,7 @@ function showHint({ target }: React.SyntheticEvent) {
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname()
+  const [apiMode, setApiMode] = useState(false)
   const settings = path.startsWith("/settings")
   const [changes] = useLocal<Record<string, Partial<Order>>>("v6.orders", {})
   const items = orderList(changes)
@@ -36,6 +38,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     ) : (
       children
     )
+  if (apiMode) return <LocalOperations exit={() => setApiMode(false)} />
   return (
     <div className="biShell" onPointerOverCapture={showHint} onFocusCapture={showHint}>
       <header className="biTop">
@@ -46,7 +49,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </svg>
           ML ERP <span>BI</span>
         </div>
-        <strong className="demoTag">演示数据·本地模拟</strong>
+        <button className="demoTag" onClick={() => setApiMode(true)}>演示数据·本地模拟　切换本地 API</button>
         <span className="demoHint">{hint}</span>
         <div className="biStretch" />
         <label>

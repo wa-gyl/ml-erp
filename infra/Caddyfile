@@ -1,5 +1,5 @@
 :80 {
-    @backend path /healthz /api/*
+    @backend path /healthz /api/* /docs /docs/* /openapi.json /redoc
     reverse_proxy @backend api:8000
     reverse_proxy web:3000
 }

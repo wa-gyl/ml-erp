@@ -1,4 +1,4 @@
-# Mercado Livre ERP · UI v5
+# Mercado Livre ERP · UI v6 与本地运营 API
 
 巴西单店运营骨架。需要 Docker Engine、Docker Compose v2（支持 --wait）、GNU Make 和空闲的 8080 端口。在仓库根目录首次运行以下三条命令。
 
@@ -10,10 +10,12 @@ make migrate
 
 访问 [首页](http://localhost:8080/) 和 [健康检查](http://localhost:8080/healthz)。正常时返回 HTTP 200 和 status、version、db 三个字段。健康检查执行 SELECT 1，不依赖表迁移。直接执行 docker compose up 也可启动服务，首次仍需另行迁移。
 
+仅在开发演示库运行 `make seed` 导入本地样本。默认仍用浏览器演示模式。点顶栏「切换本地 API」并使用下方单 owner 配置登录，可查看数据库规则洞察。详见 [后端第一阶段](docs/backend-m1.md)、[OpenAPI](http://localhost:8080/docs) 和 [UI v6](docs/UI-v6.md)。
+
 ## 验证与停止
 
 - make test 在已启动并完成迁移的容器内执行 pytest 和 Web lint。契约测试连接真实 PostgreSQL，在回滚事务中验证重复幂等键被拒。
-- docker compose exec -T api alembic current 应显示 0004_settings (head)。make migrate 可以重复执行。已发布结构只增不改，禁止破坏性降级。
+- docker compose exec -T api alembic current 应显示 0005_operations (head)。make migrate 可以重复执行。已发布结构只增不改，禁止破坏性降级。
 - docker compose down 停止容器并保留数据卷。已有 .env 时不要重新复制示例覆盖它。
 
 ## 目录与边界
@@ -89,7 +91,7 @@ make migrate
 
 ## M2.5 · 库存双源（独立于 M2 成本和定价）
 
-先执行 make migrate 升至 0003。使用前述 owner 配置登录 [库存页](http://localhost:8080/inventory)。此分支不启用真实 MCP，也不向业务库灌入演示数据。自有仓仅展示 warehouse 中的 own 档案。
+先执行 make migrate 升至 0003。使用前述 owner 配置登录 [库存页](http://localhost:8080/inventory)。此分支不启用真实 MCP，演示数据仅由显式的 make seed 导入。自有仓仅展示 warehouse 中的 own 档案。
 
 - MCP-A 通过 app/ml_client/inventory.py 读取平台库存，并且仅允许带版本号和幂等键的绝对数量写入。MCP-B 只提供 read。协议、DTO、Fake 和拟定的传输字段位于 integrations/inventory，尚未由真实服务商验证。
 - API 的 sources 依赖和 Arq 的 inventory 上下文接收同一类型 Sources。两者默认未接入。未接入时页面禁用同步、手动接口返回 503、定时任务跳过。运行 `docker compose exec api arq app.workers.inventory.WorkerSettings` 可启动独立调度进程，默认 Compose 不额外常驻 worker。平台每 10 分钟、WMS 每 5 分钟，使用完整快照。
