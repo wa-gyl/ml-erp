@@ -1,4 +1,6 @@
 "use client"
+import { useOperations } from "@/components/local-operations"
+import LocalPending from "./local-pending"
 import { useState } from "react"
 import Image from "next/image"
 import { Check, RefreshCw, ClipboardList, CircleCheck } from "lucide-react"
@@ -89,6 +91,10 @@ function Review({ item, update }: { item: Item; update: (action: string, ncm?: s
   )
 }
 export default function Pending() {
+  return useOperations() ? <LocalPending /> : <DemoPending />
+}
+
+function DemoPending() {
   const [items, set] = useState<Item[]>(sample)
   const [message, note] = useState("")
   return (

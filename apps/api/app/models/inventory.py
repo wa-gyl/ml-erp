@@ -33,6 +33,8 @@ class Warehouse(Row, Base):
 
 class Mapping(Row, Base):
     __tablename__ = "sku_mapping"
+    enabled = col(Boolean)
+    changed_at = col(DateTime(timezone=True))
     sku_id = col(ForeignKey("sku.id"), nullable=False)
     platform_id = col(ForeignKey("warehouse.id"), nullable=False)
     warehouse_id = col(ForeignKey("warehouse.id"), nullable=False)

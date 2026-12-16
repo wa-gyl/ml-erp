@@ -29,6 +29,27 @@ def seed(db, directory):
         db.flush()
         return row.id
 
+    def import_sources():
+        if db.scalar(scoped(Audit).filter_by(action="demo.sources")):
+            return False
+        skus = {s.sku_code: s.id for s in db.scalars(scoped(Sku))}
+        warehouses = {w.code: w.id for w in db.scalars(scoped(Warehouse).filter_by(kind="wms"))}
+        links = read("mapping")
+        for item in read("stock"):
+            wid = warehouses.get(item["warehouse"])
+            if not wid:
+                continue
+            pos = db.scalar(scoped(Position).filter_by(sku_id=skus.get(item["sku"]), warehouse_id=wid))
+            if not pos or pos.source_unit:
+                continue
+            pos.source_unit, pos.sale_state = item["unit"], item["sale"]
+            matches = [m for m in links if m["sku"] == item["sku"] and m["source"] == item["warehouse"]]
+            if len(matches) == 1:
+                link = matches[0]
+                pos.source_item, pos.source_variant, pos.claimed_unit = link["listing"], link["variant"], link["unit"]
+        insert(Audit, actor="owner", action="demo.sources", subject="stock_position", changes={"source": "fixtures"})
+        return True
+
     def import_local_facts():
         if db.scalar(scoped(Audit).filter_by(action="demo.local")):
             return False
@@ -76,7 +97,8 @@ def seed(db, directory):
         if added:
             insert(Audit, actor="owner", action="demo.links", subject="ad_campaign", changes=added)
             refresh(db)
-        return import_local_facts() or bool(added)
+        upgraded = import_local_facts()
+        return import_sources() or upgraded or bool(added)
 
     now = datetime.now(BRT)
     insert(Store, name="HLSBRASIL", site="MLB", currency="BRL")
@@ -142,6 +164,7 @@ def seed(db, directory):
                          orders=count, units=units, organic=natural, visits=visits+d*4,
                          sales=prices[sku]*units, total=prices[sku]*(units+natural), budget=Decimal(budget)/100))
     import_local_facts()
+    import_sources()
     insert(Audit, actor="owner", action="demo.seed", subject="HLSBRASIL", changes={"days": 60})
     refresh(db)
     return True

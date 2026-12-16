@@ -67,6 +67,11 @@ class Daily(Row, Base):
 class Position(Row, Base):
     """Normalized current stock. Warehouse sync snapshots stay immutable."""
     __tablename__ = "stock_position"
+    source_unit = col(Text)
+    source_item = col(Text)
+    source_variant = col(Text)
+    claimed_unit = col(Text)
+    sale_state = col(Text)
     sku_id = col(ForeignKey("sku.id"), nullable=False)
     warehouse_id = col(ForeignKey("warehouse.id"), nullable=False)
     available = col(Integer, nullable=False)

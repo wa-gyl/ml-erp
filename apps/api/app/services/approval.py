@@ -14,7 +14,7 @@ from app.services.strategy import Policy, references, COSTS, realized
 from app.models.sku import Sku
 from app.models.m1 import SkuCost
 from app.services.pricing import Cost
-from app.services import inventory, ledger, integration
+from app.services import inventory, ledger, integration, products
 from app.models.operations import LedgerEntry
 from app.scope import scoped, scope
 from app.services.integration import expired, read
@@ -102,6 +102,8 @@ def order_patch(db, o, action, value, retry):
         setting = db.scalar(scoped(IntegrationSetting).filter_by(key=key).with_for_update())
         require(setting and setting.status == "authorized" and not expired(read(setting)),
                 "请先在设置里完成 " + name + " 授权")
+    if action == "开票":
+        require(locked(db, Sku, o.sku_id).ncm, "缺少人工确认的 NCM，请先完成税务复核")
     if action in ("打单", "取面单", "发货"):
         require(o.invoice_status == "已开票", "请先开票")
     if action == "发货":
@@ -114,6 +116,16 @@ def order_patch(db, o, action, value, retry):
 
 
 def plan(db, kind, key, action, command):
+    if kind == "pair":
+        pos = locked(db, Position, key)
+        return products.pair_plan(db, pos, locked(db, Sku, pos.sku_id),
+                                  locked(db, Warehouse, pos.warehouse_id), command["unit"])
+    if kind == "ncm":
+        return products.tax_plan(locked(db, Sku, key), command)
+    if kind == "rename":
+        sku = locked(db, Sku, key)
+        require(sku.name != command["name"], "商品名称未变化")
+        return sku, sku.sku_code, {"name": sku.name}, command
     if kind == "setting":
         return integration.plan_setting(db, key, action, command)
     if kind == "entry":

@@ -83,13 +83,18 @@ def matches(db, logs):
     stores = {w.id: w for w in db.scalars(scoped(Warehouse))}
     skus = {s.id: s.sku_code for s in db.scalars(scoped(Sku))}
     unmatched = skus.copy()
-    for m in db.scalars(scoped(Mapping)):
+    for m in db.scalars(scoped(Mapping).where(Mapping.enabled.is_not(False))):
         a, b = stores.get(m.platform_id), stores.get(m.warehouse_id)
         if not a or not b or a.kind != "platform" or b.kind != "wms" or m.sku_id not in skus:
             yield None, None, None, f"#{m.id}"
             continue
         listing = listings.pop((a.code, m.item, m.variant), None)
         balance = balances.pop((b.code, m.wms_sku), None)
+        if m.changed_at:
+            if listing and logs["platform"].created_at < m.changed_at:
+                listing = None
+            if balance and logs["wms"].created_at < m.changed_at:
+                balance = None
         unmatched.pop(m.sku_id, None)
         yield m, listing, balance, skus[m.sku_id]
     for listing in listings.values():
@@ -202,10 +207,14 @@ def dashboard(db, sources):
     for mapping, a, b, sku in matches(db, logs):
         issues = []
         target = None
-        if not mapping or (not b and logs["wms"] and not logs["wms"].error):
+        waiting = mapping and mapping.changed_at and any(
+            not log or log.created_at < mapping.changed_at for log in logs.values())
+        if waiting:
+            issues.append("配对已变更，请同步双源")
+        elif not mapping or (not b and logs["wms"] and not logs["wms"].error):
             issues.append("未映射")
         if (a and not a.active) or (
-            mapping and not a and logs["platform"] and not logs["platform"].error
+            not waiting and mapping and not a and logs["platform"] and not logs["platform"].error
         ):
             issues.append("链接失效")
         if mapping and a and b and a.active:
@@ -279,6 +288,8 @@ def validate_target(db, target):
     balance = db.scalar(scoped(Balance).filter_by(id=target.balance_id, sync_id=logs["wms"].id))
     if (
         not mapping
+        or mapping.enabled is False
+        or (mapping.changed_at and any(log.created_at < mapping.changed_at for log in logs.values()))
         or not listing
         or not balance
         or not listing.active
@@ -386,7 +397,7 @@ def local_sources(db):
     warehouses = {w.id: w.code for w in db.scalars(scoped(Warehouse))}
     positions = {(p.sku_id, p.warehouse_id): p for p in db.scalars(scoped(Position))}
     platform, wms = [], []
-    for m in db.scalars(scoped(Mapping)):
+    for m in db.scalars(scoped(Mapping).where(Mapping.enabled.is_not(False))):
         p = positions.get((m.sku_id, m.warehouse_id))
         if not p or not p.mapped or m.platform_id not in warehouses or m.warehouse_id not in warehouses:
             continue

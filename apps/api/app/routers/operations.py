@@ -278,7 +278,9 @@ def submit(db, kind, key, action, command, request_id=None):
         if db.scalar(scoped(OperationApproval).filter_by(request_id=request_id)):
             raise HTTPException(409, "该请求已提交，请在审批中心核对")
     _, subject, before, after = plan(db, kind, key, action, command)
-    pending = scoped(OperationApproval).filter_by(kind=kind, status="pending", subject=subject)
+    pending = scoped(OperationApproval).filter_by(kind=kind, status="pending")
+    if kind not in ("ncm", "pair", "rename"):
+        pending = pending.filter_by(subject=subject)
     if kind != "strategy":
         pending = pending.filter_by(key=key)
     if kind == "entry" and command["book"] != "purchase":
@@ -344,13 +346,19 @@ def decide(key: int, data: Decision, db: DB, clients: Clients, actor=Depends(use
                 log(db, a)
                 db.commit()
                 raise
+        if a.kind == "pair":
+            pos = locked(db, Position, a.key)
+            row.enabled = pos.mapped = bool(after["wms_sku"])
+            row.changed_at = datetime.now(BRT)
+            if pos.mapped and pos.platform_quantity is None:
+                pos.platform_quantity = 0
         if a.kind == "setting":
             result = integration.execute(db, row, a, actor)
             a.after = {**result["values"], "status": result["status"]}
             a.execution_error = result["values"].get("error") or None
         if a.kind == "entry":
             row.approval_id = a.id
-        for field, value in ({} if a.kind in ("sync", "push", "cost", "setting") else after).items():
+        for field, value in ({} if a.kind in ("sync", "push", "cost", "setting", "pair") else after).items():
             if before.get(field) != value:
                 if value is not None and row.__table__.c[field].type.python_type is Decimal:
                     value = Decimal(value)

@@ -1,10 +1,11 @@
+import Link from "next/link"
 import {useState} from "react"
 import {Propose, useResource} from "@/components/operation-form"
 import {message, request} from "@/components/local-operations"
 
 type Cost = {purchase_cny:string; weight_kg:string; carton:{package_cm:string[]; carton_cm:string[]; units:number; usd_per_cbm:string}}
 type Quote = {price_brl:string; fixed_brl:string; packing_brl:string; delivery_brl:string; profit_brl:string; margin_pct:string}
-type Product = {id:number; sku:string; name:string; cost:Cost|null; quote:Quote|null; error:string|null}
+type Product = {id:number; ncm:string|null; ncm_review:string|null; sku:string; name:string; cost:Cost|null; quote:Quote|null; error:string|null}
 
 export default function LocalPricing(){
   const {data,loading}=useResource<Product[]>("skus/catalog")
@@ -15,12 +16,13 @@ export default function LocalPricing(){
   const current=rows.find(p=>p.id===id) ?? rows[0]
   return <main className="desk">
     <div className="title6"><h1>商品与定价</h1><small>已批准成本 · 默认目标净利率 15%</small>
+      <Link className="link6" href="/tax/pending">复核 NCM</Link>
       <input className="push6" placeholder="搜索 SKU 或名称" value={search} onChange={e=>find(e.target.value)}/></div>
     {!current ? <div className="empty6">暂无匹配商品</div> :
     <div className="grid grid-cols-[minmax(0,1fr)_365px] gap-3 items-start">
       <section className="box6 scroll6"><table className="nums6"><thead><tr><th>商品 / SKU</th><th>采购 CNY</th><th>建议价 R$</th><th>净利率</th></tr></thead>
         <tbody>{rows.map(p=><tr key={p.id} onClick={()=>select(p.id)} className={p===current?"bg-blue-50 cursor-pointer":"cursor-pointer"}>
-          <td><button className="link6">{p.name}</button><small>{p.sku}</small></td><td>{p.cost?.purchase_cny??"待录入"}</td>
+          <td><button className="link6">{p.name}</button><small>{p.sku} · {p.ncm?"NCM "+p.ncm:p.ncm_review??"待确认"}</small></td><td>{p.cost?.purchase_cny??"待录入"}</td>
           <td>{p.quote?.price_brl??p.error??"—"}</td><td>{p.quote?p.quote.margin_pct+"%":"—"}</td>
         </tr>)}</tbody></table></section>
       <Calculator key={current.id} product={current}/>
