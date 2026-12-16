@@ -111,7 +111,7 @@ function Trend({ points }: { points: (ReturnType<typeof stats> & { date: string 
     </div>
   )
 }
-const main = ["spend", "sales", "acos", "roas"] as const
+const main = ["spend", "sales", "roas", "usage"] as const
 const shift = (date: string, n: number) => new Date(Date.parse(date) + n * day).toISOString().slice(0, 10)
 export default function Ads({ risk }: { risk: boolean }) {
   const [stored, save] = useLocal<Change[]>("v6.ads", [])
@@ -148,10 +148,10 @@ export default function Ads({ risk }: { risk: boolean }) {
     const s = c.metrics
     const findings = api.findings.filter(f => f.objectType === "活动" && f.object === c.campaign) as Insight<Change["action"]>[]
     const issue = findings.find(f => f.severity !== "info")
-    const highCost = issue?.reasonCode === "SPEND_NO_ORDER" || issue?.reasonCode === "ACOS_OVER_TARGET"
+    const highCost = issue?.reasonCode === "SPEND_NO_ORDER" || issue?.reasonCode === "ROAS_BELOW_TARGET"
     const priority = issue?.priority ?? 0
     const available = c.available
-    const suggestion: Change["action"] = c.paused ? "恢复" : issue?.suggestedAction[0].action ?? "调竞价"
+    const suggestion: Change["action"] = c.paused ? "恢复" : issue?.suggestedAction[0].action ?? "调整目标 ROAS"
     return {item:{...c, history:api.history.filter(h => h.dbId === c.dbId)}, days, s, stock:{available},
       findings, issue, highCost, priority, projected:highCost ? priority : 0, spend:s.spend, sales:s.sales, suggestion}
   }).sort(byPriority) : analyzeAds(rows, stockHealth(rules), log)
@@ -227,7 +227,7 @@ export default function Ads({ risk }: { risk: boolean }) {
       {notice && <a className="notice6" href="/approvals">{notice} · 前往审批中心 →</a>}
       {api && daily.length < length && <p className="cap6">所选周期有缺失，仅汇总已入库的 {daily.length} 天。</p>}
       <section className="box6">
-        <RuleNote text={api ? api.adConclusion : "整体 ACOS " + pct(now.acos) + " · 稳定盈利期 " + issues.length + " 条在投活动需处理。切换本地 API 查看冷启动止损与阶段进度。"} items={issues.flatMap((o) => o.findings)} />{" "}
+        <RuleNote text={api ? api.adConclusion : "整体 ROAS " + display(now, "roas") + " · 稳定盈利期 " + issues.length + " 条在投活动需处理。切换本地 API 查看冷启动止损与阶段进度。"} items={issues.flatMap((o) => o.findings)} />{" "}
         {rows.length > 0 && <div className="adStats">{main.map(metric)}</div>}
         <details>
           <summary>更多指标</summary>
@@ -237,15 +237,15 @@ export default function Ads({ risk }: { risk: boolean }) {
       <section className="box6">
         <h2 className="cap6">
           需要你处理 <span className="pill6">规则</span>
-          <small>{api ? "稳定盈利看回报，冷启动看硬性风险" : "按超目标花费排序"}</small>
+          <small>{api ? "稳定盈利看完整日，冷启动看阶段累计" : "按超目标花费排序"}</small>
         </h2>
         {issues.slice(0, 5).map((o) => (
           <div className="issueAd" key={o.item.campaign}>
             <button onClick={() => select(o.item.campaign)}>{o.item.campaign}</button>
-            <span className="orange6">{(api ? api.configs.find(c=>c.campaign === o.item.campaign)?.stage.policy.strategy : o.item.strategy) + " · "}{o.issue?.message}</span>
+            <span className="orange6">{(o.item.strategy) + " · "}{o.issue?.message}</span>
             <span className="dim6">{api && o.issue && !o.highCost
               ? o.issue.evidence[0].field + " " + o.issue.evidence[0].value
-              : "花费 R$ " + money(o.s.spend)}</span>
+              : "花费 R$ " + money(Number(o.issue?.evidence.find(e => e.field === "花费")?.value ?? o.s.spend))}</span>
             {button(o)}
           </div>
         ))}
@@ -262,7 +262,7 @@ export default function Ads({ risk }: { risk: boolean }) {
           <table className="nums6 adObjects">
             <thead>
               <tr>
-                {["对象", "花费", "订单", "ACOS", "花费趋势", "建议动作"].map((k) => (
+                {["对象", "花费", "订单", "ROAS / 目标", "花费趋势", "建议动作"].map((k) => (
                   <th key={k}>{k}</th>
                 ))}
               </tr>
@@ -281,7 +281,7 @@ export default function Ads({ risk }: { risk: boolean }) {
                         <td>{[c.campaign, c.group, c.sku, c.term][dim]} <small>{c.strategy}</small></td>
                         <td>{money(o.s.spend)}</td>
                         <td>{o.s.orders}</td>
-                        <td>{pct(o.s.acos)}</td>
+                        <td>{display(o.s,"roas")} / {c.productAds.target ?? "未设置"}</td>
                         <td>
                           {o.days.length < 2 ? (
                             <small>单日无趋势</small>
@@ -296,6 +296,24 @@ export default function Ads({ risk }: { risk: boolean }) {
               </tbody>
             ))}
           </table>
+        </details>
+      </section>
+      <section className="box6">
+        <div className="row6 cap6"><h2>Product Ads · 投放建议</h2><small>不计入待办 · 已结束的完整日</small></div>
+        {objects.filter(o => !o.item.paused && o.item.strategy === "稳定盈利").map(({item:c,s}) =>
+          <button key={c.campaign} className="roasLine" onClick={() => select(c.campaign)}>
+            <b>{c.campaign}</b><span>ROAS objetivo　{c.productAds.target ?? "未设置"}</span>
+            <span>预算使用率　{pct(api ? c.productAds.closedUsage ?? null : s.usage)}</span>
+            <span>{c.productAds.target ? c.productAds.tips.join(" · ") || c.productAds.observation : "未设置目标，不判断达标"}</span>
+          </button>)}
+        <details><summary>目标、拍卖与共享预算说明</summary>
+          <div className="cap6 roasHelp">
+            <p>ROAS = 广告销售额 ÷ 广告投入。ROAS objetivo 是每投入 R$1 期望的销售额。ACOS 仅作辅助。</p>
+            <p>拍卖参考 ≈ 目标 ROAS × 相关性（链接质量和销售历史）。目标太高会减少竞拍灵活性，可能抢不到曝光。零成交先靠自然单或低价活动积累。</p>
+            <p>保本 ROAS = 售价 ÷（后台单件净收款 − 货盘成本）。结合毛利率，目标可在保本值上加 0.3–0.5，不固定设 5 倍。</p>
+            <p>日均预算允许结转。调整后等 3–4 天初看，约 7 天再评估。共享预算按表现重新分配，合计不增加，创建不足 7 天不参与。</p>
+            <p>Aumentar Vendas 一键活动启用后不自动增减商品。大促临时增额和共享预算仅作说明，未连接平台。</p>
+          </div>
         </details>
       </section>
       <Stages notify={notify}/>

@@ -17,6 +17,18 @@ class Store(Row, Base):
 class Campaign(Row, Base):
     __tablename__ = "ad_campaign"
     listing = col(Text)
+    target_metric = col(Text)
+    target_value = col(Numeric(12, 2))
+    launched_on = col(Date)
+    adjusted_on = col(Date)
+    unit_price = col(Numeric(12, 2))
+    unit_receipt = col(Numeric(12, 2))
+    unit_cost = col(Numeric(12, 2))
+
+    @property
+    def daily_budget(self):
+        return self.budget
+
     sku_id = col(ForeignKey("sku.id"), nullable=False)
     name = col(Text, nullable=False)
     paused = col(Boolean, nullable=False)
@@ -34,6 +46,7 @@ class Daily(Row, Base):
     last_mile = col(Numeric(12, 2))
     packing = col(Numeric(12, 2))
     return_loss = col(Numeric(12, 2))
+    exhausted_early = col(Boolean)
     net_profit = col(Numeric(12, 2))
     reviews = col(Integer)
     campaign_id = col(ForeignKey("ad_campaign.id"), nullable=False)

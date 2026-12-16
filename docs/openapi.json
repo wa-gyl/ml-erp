@@ -152,6 +152,18 @@
       },
       "CampaignView": {
         "properties": {
+          "adjusted_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted On"
+          },
           "bid": {
             "title": "Bid",
             "type": "string"
@@ -160,9 +172,25 @@
             "title": "Budget",
             "type": "string"
           },
+          "daily_budget": {
+            "title": "Daily Budget",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "launched_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Launched On"
           },
           "name": {
             "title": "Name",
@@ -176,6 +204,32 @@
             "title": "Sku Id",
             "type": "integer"
           },
+          "target_metric": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ROAS",
+                  "ACOS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Metric"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
           "targeting": {
             "additionalProperties": true,
             "title": "Targeting",
@@ -187,6 +241,11 @@
           "sku_id",
           "name",
           "paused",
+          "target_metric",
+          "target_value",
+          "daily_budget",
+          "launched_on",
+          "adjusted_on",
           "bid",
           "budget",
           "targeting"
@@ -474,6 +533,17 @@
             "format": "date",
             "title": "Date",
             "type": "string"
+          },
+          "exhausted_early": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exhausted Early"
           },
           "impressions": {
             "maximum": 2147483647.0,
@@ -967,6 +1037,17 @@
               }
             ],
             "title": "Commission"
+          },
+          "exhausted_early": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exhausted Early"
           },
           "impressions": {
             "maximum": 2147483647.0,

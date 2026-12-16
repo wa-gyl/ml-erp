@@ -1,4 +1,4 @@
-"""Run against an isolated seeded local Compose stack. Restores the original bid via approval."""
+"""Run against an isolated seeded local Compose stack. Restores the original ROAS goal via approval."""
 import os
 from pathlib import Path
 from decimal import Decimal
@@ -70,29 +70,39 @@ with sync_playwright() as pw:
             assert Decimal(actual[i].replace(",", "")) == sum(Decimal(r[k]) for r in rows)
     page.get_by_text("近30天", exact=True).click()
     expect(page.locator(".adDaily tbody tr")).to_have_count(30)
-    target = next(i["object"] for i in data["findings"] if i["reasonCode"] == "ACOS_OVER_TARGET")
+    target = data["configs"][0]["campaign"]
+    line = page.locator(".roasLine").filter(has_text=target)
+    expect(page.locator(".roasLine").filter(has_text="未设置目标").first).to_be_visible()
+    expect(page.locator(".roasLine").filter(has_text="预算使用不足").first).to_be_visible()
+    expect(page.locator(".issueAd")).to_have_count(data["adCount"])
 
-    def bid():
-        return next(c["bid"] for c in ops("workspace")["configs"] if c["campaign"] == target)
+    def goal():
+        return next(c["productAds"]["target"] for c in ops("workspace")["configs"] if c["campaign"] == target)
 
-    original = bid()
-    for cents in (original + 1, original):
-        old = bid()
-        page.locator(".issueAd").filter(has_text=target).get_by_text("调竞价").click()
-        page.get_by_label("调竞价 · BRL").fill(f"{cents/100:.2f}")
+    original = goal()
+    for value in ("3.90", original):
+        old = goal()
+        line.click()
+        dialog = page.locator("dialog")
+        expect(dialog).not_to_contain_text("调竞价")
+        expect(dialog).to_contain_text("ROAS objetivo")
+        if value != original:
+            shot("roas")
+        dialog.get_by_label("调整目标 ROAS").fill(value)
         page.get_by_text("提交确认", exact=True).click()
         page.get_by_text("提交审批", exact=True).click()
         page.get_by_text("前往审批中心", exact=False).click()
         expect(page.get_by_text("待审批", exact=True)).to_be_visible()
-        assert bid() == old
+        assert goal() == old
         page.reload()
         expect(page.locator(".demoTag")).to_contain_text("返回演示模式")
-        if cents != original:
+        if value != original:
             shot("approval")
         page.get_by_role("button", name="批准", exact=True).click()
         expect(page.get_by_role("button", name="批准", exact=True)).to_have_count(0)
         visit("/bi/ads")
-        assert bid() == cents
+        assert goal() == value
+        expect(line).to_contain_text("3–4 天")
         assert ops("audit")[0]["changes"]["status"] == "approved"
     visit("/orders")
     shot("orders")

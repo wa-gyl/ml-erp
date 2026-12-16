@@ -26,7 +26,10 @@ type Workspace = {
   jobs: (Job & { dbId: number; itemName: string; ticket?: {type: string; request: string; state: string} })[]
   stock: {sku: string; warehouse: string; available: number; mapped: boolean}[]
   late: number; syncFailures: number
-  configs: (Config & { metrics:Metrics; available:number; stage:Stage; dbId: number; negative: boolean; restock: number })[]
+  configs: (Config & { productAds: {
+    target:string|null; sharedEligible:boolean; observation:string; tips:string[]
+    economics:{profit:string; margin:string; breakEven:string|null; lower?:string; upper?:string}|null
+  }; metrics:Metrics; available:number; stage:Stage; dbId: number; negative: boolean; restock: number })[]
   rows: (Daily & {dbId: number})[]
   history: (Change & {dbId: number})[]
   findings: Insight[]

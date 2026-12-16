@@ -7,11 +7,10 @@ import { dateAt, day, fmt, sum } from "./bi"
 export const unavailable = "接口未接入"
 
 export const actions = [
-  "调竞价",
+  "调整目标 ROAS",
   "改预算",
   "暂停",
   "恢复",
-  "否词",
   "改主图",
   "改标题",
   "改售价",
@@ -26,6 +25,14 @@ export type Change = {
   after?: string
 }
 export const dimensions = ["活动", "广告组", "SKU", "搜索词"]
+type ProductAds = {
+  target: string | null
+  observation: string
+  tips: string[]
+  closedDays?: number
+  closedUsage?: number | null
+  closedRoas?: number | null
+}
 export const configs = seed.map((row) => {
   const [sku, campaign, group, keyword, term] = row.slice(0, 5).map(String)
   const [rating, budget, bid, impressions, clicks, spend, orders, organic, visits] = row.slice(5, 14).map(Number)
@@ -40,6 +47,7 @@ export const configs = seed.map((row) => {
     rating,
     budget,
     bid,
+    productAds: {target: row[16] ? String(row[16]) : null, observation: "演示模式", tips: []} as ProductAds,
     impressions,
     clicks,
     spend,
@@ -135,7 +143,7 @@ export const labels = {
   roas: "ROAS",
   cpa: "每单成本",
   tacos: "TACOS",
-  usage: "预算消耗率",
+  usage: "预算使用率",
   organic: "自然销量",
   units: "广告销量",
   total: "总销售额",
@@ -159,12 +167,11 @@ export function applied(c: Config, changes: Change[]) {
     ...c,
     history,
     paused: toggle ? toggle.action === "暂停" : c.paused,
-    bid: Number(latest("调竞价") ?? c.bid),
+    productAds: {...c.productAds, target: latest("调整目标 ROAS") ?? c.productAds.target},
     budget: Number(latest("改预算") ?? c.budget),
     price: Number(latest("改售价") ?? c.price),
     name: latest("改标题") || c.name,
     photo: Number(latest("改主图") ?? c.photo),
-    negative: !!latest("否词"),
     restock: sum(history.filter((x) => x.action === "补货").map((x) => Number(x.value))),
   }
 }
@@ -179,6 +186,7 @@ export function analyzeAds(rows: Daily[], health: ReturnType<typeof stockHealth>
       const result = adRules({
         ...s,
         campaign: item.campaign,
+        targetRoas: Number(item.productAds.target) || null,
         paused: item.paused,
         strategy: item.strategy,
         available: stock.available,
@@ -191,7 +199,7 @@ export function analyzeAds(rows: Daily[], health: ReturnType<typeof stockHealth>
         stock,
         suggestion: item.paused
           ? ("恢复" as const)
-          : (result.issue?.suggestedAction[0].action ?? ("调竞价" as const)),
+          : (result.issue?.suggestedAction[0].action ?? ("调整目标 ROAS" as const)),
       }
     })
     .sort(byPriority)

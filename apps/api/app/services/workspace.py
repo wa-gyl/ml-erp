@@ -13,6 +13,8 @@ from app.services.insights import BRT, NEXT, URGENT_MINUTES, ad_summary, current
 
 
 def review_value(action, data):
+    if "target_metric" in data:
+        return f"{data['target_metric']} {data['target_value']}" if data['target_metric'] else "未设置"
     if "bid" in data or "budget" in data:
         return "R$ " + str(data.get("bid", data.get("budget")))
     if "targeting" in data:
@@ -105,7 +107,10 @@ def workspace(db, days, end):
     for c in campaigns.values():
         t = c.targeting
         available = sum(p.available for p in positions.values() if p.sku_id == c.sku_id)
-        configs.append(dict(available=available, strategy=stages[c.id]["policy"].strategy, stage=stages[c.id], dbId=c.id, sku=skus[c.sku_id].sku_code, campaign=c.name,
+        stage = stages[c.id]
+        configs.append(dict(productAds=stage.pop("productAds"), available=available,
+                            strategy=stage["policy"].strategy, stage=stage, dbId=c.id,
+                            sku=skus[c.sku_id].sku_code, campaign=c.name,
                             paused=c.paused, budget=int(c.budget*100), bid=int(c.bid*100),
                             price=t.get("price", prices.get(c.sku_id)), name=t.get("name", skus[c.sku_id].name),
                             group=t["group"], keyword=t["keyword"], term=t["term"], rating=float(t["rating"]),

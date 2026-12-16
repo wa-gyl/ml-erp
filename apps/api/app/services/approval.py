@@ -1,4 +1,5 @@
 """Plan changes from locked store facts. Never accept a browser-supplied patch."""
+import re
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -37,22 +38,24 @@ def campaign_patch(c, action, value):
     require(c.paused == (action == "恢复"))
     if action in ("暂停", "恢复"):
         return {"paused": action == "暂停"}
-    if action in ("调竞价", "改预算", "改售价", "补货", "改主图"):
+    if action == "调整目标 ROAS":
+        require(re.fullmatch(r"[0-9]{1,10}(?:[.][0-9]{1,2})?", value) and Decimal(value) > 0,
+                "请输入正数 ROAS，最多两位小数")
+        return {"target_metric": "ROAS", "target_value": f"{Decimal(value):.2f}"}
+    if action in ("改预算", "改售价", "补货", "改主图"):
         require(value.isascii() and value.isdigit() and len(value) <= 10, "请检查数字格式")
         value = int(value)
         if action != "改主图":
             require(value > 0)
-    if action in ("调竞价", "改预算"):
-        return {"bid" if action == "调竞价" else "budget": f"{Decimal(value) / 100:.2f}"}
-    field = {"改售价": "price", "补货": "restock", "改主图": "photo", "改标题": "name", "否词": "negative"}.get(action)
+    if action == "改预算":
+        return {"budget": f"{Decimal(value) / 100:.2f}"}
+    field = {"改售价": "price", "补货": "restock", "改主图": "photo", "改标题": "name"}.get(action)
     require(field)
     if field == "photo":
         require(value in (0, 1, 3, 6, 8, 9, 13, 14))
     elif field == "restock":
         require(value <= 999999)
         value += c.targeting.get("restock", 0)
-    elif field == "negative":
-        require(value == c.targeting["term"])
     elif field == "name":
         require(value)
     return {"targeting": {**c.targeting, field: value}}

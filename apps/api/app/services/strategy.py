@@ -1,5 +1,5 @@
 """Stage policy and measured progress. All rates are percentage points."""
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
@@ -74,10 +74,12 @@ def cold_alerts(p, rows, state, out, blocked):
     loss = state["loss"]
     if p.loss_limit is not None and loss is not None and Decimal(loss) >= p.loss_limit:
         yield "LOSS_LIMIT", "累计亏损已达上限", ("累计亏损 R$", str(loss), str(p.loss_limit)), "暂停"
-    over = [r for r in rows if r.spend > r.budget]
-    if over:
-        r = max(over, key=lambda x: x.date)
-        yield "OVER_BUDGET", f"{r.date} 超日预算", ("日花费 R$", str(r.spend), str(r.budget)), "暂停"
+    # Carry unused daily allowance across the phase; one day alone is inconclusive.
+    closed = [r for r in rows if r.date < p.started + timedelta(days=state["elapsed"] - 1)]
+    if state["orders"] is not None and len({r.date for r in closed}) >= 2:
+        cost, budget = sum(r.spend for r in closed), sum(r.budget for r in closed)
+        if cost > budget:
+            yield "OVER_BUDGET", "阶段累计花费超预算", ("累计花费 R$", str(cost), str(budget)), "暂停"
     if p.watch_days and state["elapsed"] > p.watch_days:
         yield "WATCH_EXPIRED", "已超过观察期", ("阶段天数", state["elapsed"], p.watch_days), "暂停"
     if state["orders"] is not None:

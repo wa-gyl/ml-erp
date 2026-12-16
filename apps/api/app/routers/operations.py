@@ -43,12 +43,18 @@ class CampaignView(Identity):
     sku_id: int
     name: str
     paused: bool
+    target_metric: Literal["ROAS", "ACOS"] | None
+    target_value: Decimal | None
+    daily_budget: Decimal
+    launched_on: date | None
+    adjusted_on: date | None
     bid: Decimal
     budget: Decimal
     targeting: dict
 
 
 class Metrics(Input):
+    exhausted_early: StrictBool | None = None
     purchase: Amount | None = None
     inbound: Amount | None = None
     commission: Amount | None = None
@@ -307,6 +313,8 @@ def decide(key: int, data: Decision, db: DB, actor=Depends(user)):
                 if field == "started" and value:
                     value = date.fromisoformat(value)
                 setattr(row, field, value)
+        if a.kind == "campaign" and a.action in ("调整目标 ROAS", "改预算"):
+            row.adjusted_on = datetime.now(BRT).date()
         db.add(row)
         if a.kind == "order":
             db.add(Step(**scope(), order_id=a.key, queue=row.queue, action=a.action, failed=False))

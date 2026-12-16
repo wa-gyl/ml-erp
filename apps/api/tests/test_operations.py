@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -87,12 +87,17 @@ def test_pause_metrics_and_snapshots(demo):
                  total="110.00", budget="30.00", visits=100, units=1, organic=1)
     assert client.put(daily, json={**facts, "clicks": 10001}).status_code == 422
     assert apply(client, client.put(daily, json=facts))["spend"] == "20.00"
-    rows = client.get(ROOT + "/insights?days=1&object_type=活动").json()
+    single = client.get(ROOT + "/insights?days=1&object_type=活动").json()
+    assert not any(r["object"] == lamp["name"] for r in single)
+    assert any(r["reasonCode"] == "CVR_STOP" for r in single)
+    for age in (1,2):
+        apply(client, client.put(f"{url}/daily/{today - timedelta(days=age)}", json=facts))
+    rows = client.get(ROOT + "/insights?days=3&object_type=活动").json()
     assert [r["priority"] for r in rows] == sorted([r["priority"] for r in rows], reverse=True)
     matched = [r for r in rows if r["object"] == lamp["name"]]
-    assert [r["reasonCode"] for r in matched] == ["ACOS_OVER_TARGET", "HIGH_IMP_LOW_CTR", "BUDGET_UNUSED"]
-    assert matched[0]["evidence"][0] == {"field": "ACOS (%)", "value": 20, "benchmark": 15}
-    assert matched[0]["priority"] == 500
+    assert [r["reasonCode"] for r in matched] == ["ROAS_BELOW_TARGET", "HIGH_IMP_LOW_CTR"]
+    assert matched[0]["evidence"][0] == {"field": "ROAS", "value": 5, "benchmark": 7}
+    assert matched[0]["priority"] == pytest.approx(4000 - 20000 / 7)
     assert client.get(ROOT + "/audit").json()[0]["changes"]["after"]["sales"] == "100.00"
 
 
@@ -121,9 +126,9 @@ def test_inventory_order_ticket_events(demo):
 
 def test_ad_boundaries():
     assert not list(advertising("a", 1500, 10000, 1, 10000, 100, 1500))
-    result = list(advertising("a", 100, 0, 0, 10000, 20, 101))
+    result = list(advertising("a", 100, 0, 0, 10000, 20, 101, 4))
     assert [r.reasonCode for r in result] == ["SPEND_NO_ORDER", "HIGH_IMP_LOW_CTR",
-                                              "CLICK_NO_CONVERT", "BUDGET_UNUSED"]
+                                              "CLICK_NO_CONVERT"]
     assert result[0].suggestedAction[0].action == "暂停"
     assert result[2].suggestedAction[0].action == "改售价"
 
@@ -158,23 +163,24 @@ def test_owner_session_workspace_and_approval(demo):
     assert data["findings"] == client.get(ROOT + "/insights?days=7").json()
     c = next(c for c in data["configs"] if not c["paused"])
     url = ROOT + "/approvals"
-    cmd = dict(kind="campaign", key=c["dbId"], action="调竞价", value="321")
+    cmd = dict(kind="campaign", key=c["dbId"], action="调整目标 ROAS", value="3.21")
+    assert client.post(url, json={**cmd, "action":"调竞价"}).status_code == 409
     assert client.post(url, json={**cmd, "before": {}}).status_code == 422
     p = client.post(url, json=cmd, headers={"X-Owner-Approve": "true"})
     assert client.post(url, json=cmd).status_code == 409
     assert decide(client, p, False).json()["status"] == "rejected"
     assert decide(client, p).status_code == 409
     row = db.scalar(scoped(Campaign).filter_by(id=c["dbId"]))
-    assert int(row.bid*100) == c["bid"]
+    assert str(row.target_value) == c["productAds"]["target"]
     p = client.post(url, json=cmd)
-    row.bid = 10
+    row.target_value = 10
     db.commit()
     assert decide(client, p).status_code == 409
     assert decide(client, p, False).is_success
     p = client.post(url, json=cmd)
     apply(client, p)
     db.expire_all()
-    assert client.get(ROOT + "/workspace").json()["history"][0]["after"] == "R$ 3.21"
+    assert client.get(ROOT + "/workspace").json()["history"][0]["after"] == "ROAS 3.21"
     logs = client.get(ROOT + "/audit").json()
     assert [l["changes"]["status"] for l in logs[:2]] == ["approved", "pending"]
     assert logs[0]["changes"]["approval_id"] == p.json()["id"]
@@ -232,20 +238,20 @@ def test_policy_hierarchy_and_stage_approval(demo):
     def codes():
         return [i["reasonCode"] for i in workspace()["findings"] if i["object"] == c["campaign"]]
 
-    assert "ACOS_OVER_TARGET" in codes()
+    assert "ROAS_BELOW_TARGET" in codes()
     assert client.put(url+"活动", json={"strategy":"冷启动低价低ROI"}).status_code == 422
     p = client.put(url+"链接", json=dict(strategy="冷启动低价低ROI", started=today,
                                      loss_limit="25.00", watch_days=7, goal_reviews=3))
-    assert "ACOS_OVER_TARGET" in codes()
+    assert "ROAS_BELOW_TARGET" in codes()
     apply(client, p)
-    assert "ACOS_OVER_TARGET" not in codes()
+    assert "ROAS_BELOW_TARGET" not in codes()
     stage = workspace(7)["configs"][0]["stage"]
     assert stage["source"] == "链接" and stage["progress"]["loss"] is None
     assert stage["progress"] == workspace(30)["configs"][0]["stage"]["progress"]
     apply(client, client.put(url+"活动", json=dict(strategy="清仓引流", started=today)))
     assert not codes()
     apply(client, client.put(url+"活动", json=dict(strategy="稳定盈利", started=today, target_roas=1)))
-    assert "ACOS_OVER_TARGET" not in codes()
+    assert "ROAS_BELOW_TARGET" not in codes()
     apply(client, client.put(url+"活动", json=dict(strategy="未设")))
     assert workspace()["configs"][0]["stage"]["source"] == "链接"
 
@@ -286,7 +292,7 @@ def test_cold_stops_and_missing_facts():
     policy.ctr_floor = policy.cvr_floor = None
     assert not alerts()
     row.spend = 1001
-    assert alerts(True, 1) == ["OVER_BUDGET", "OUT_OF_STOCK", "FULFILLMENT_RISK"]
+    assert alerts(True, 1) == ["OUT_OF_STOCK", "FULFILLMENT_RISK"]
     row.spend = 1000
     policy.started = today.fromordinal(today.toordinal()-13)
     assert not alerts()
@@ -331,3 +337,24 @@ def test_unset_is_not_stable_and_agent_cannot_write(demo):
         Advice(status="已接入", suggestion="诊断", evidenceIds=[])
     with pytest.raises(ValidationError):
         Advice(status="已接入", suggestion="诊断", evidenceIds=["a"], approve=True)
+
+
+def test_product_ads_tips_are_not_tasks_and_budget_needs_approval(demo):
+    client, db = demo
+    workspace = ROOT + "/workspace"
+    data = client.get(workspace).json()
+    c = next(c for c in data["configs"] if c["campaign"].startswith("保温杯"))
+    assert any("80%" in tip for tip in c["productAds"]["tips"])
+    assert not any(f["object"] == c["campaign"] for f in data["adTodos"])
+    assert not next(r for r in data["configs"] if r["strategy"].startswith("冷启动"))["productAds"]["tips"]
+    row = db.scalar(scoped(Campaign).filter_by(id=c["dbId"]))
+    old = row.budget
+    p = client.post(ROOT + "/approvals", json=dict(kind="campaign", key=row.id, action="改预算", value="5210"))
+    assert row.budget == old and row.adjusted_on is None
+    apply(client, p)
+    db.expire_all()
+    assert str(row.daily_budget) == "52.10" and row.adjusted_on == datetime.now(BRT).date()
+    after = client.get(workspace).json()
+    assert data["rows"] == after["rows"]
+    changed = next(r for r in after["configs"] if r["dbId"] == row.id)
+    assert not changed["productAds"]["tips"] and "观察中" in changed["productAds"]["observation"]

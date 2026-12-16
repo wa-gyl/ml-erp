@@ -21,7 +21,7 @@ import { readMock } from "@/lib/adapter"
 
 type Action = Change["action"]
 function describe(action: Action, value: string) {
-  if (["调竞价", "改预算", "改售价"].includes(action)) return "R$ " + money(+value)
+  if (["改预算", "改售价"].includes(action)) return "R$ " + money(+value)
   if (action === "补货") return value + " 件"
   if (action === "改主图") return "商品图 " + value
   return value
@@ -52,59 +52,41 @@ export default function ActionPanel({
   const [input, edit] = useState<string>(),
     [confirm, ask] = useState(false),
     [notice, note] = useState("")
-  const cash = ["调竞价", "改预算", "改售价"].includes(action)
+  const cash = ["改预算", "改售价"].includes(action)
   const initial =
-    action === "调竞价"
-      ? (Math.max(1, Math.round(c.bid * 0.9)) / 100).toFixed(2)
+    action === "调整目标 ROAS"
+      ? c.productAds.target ?? ""
       : action === "改预算"
         ? (c.budget / 100).toFixed(2)
         : action === "改售价"
           ? (c.price / 100).toFixed(2)
           : action === "改标题"
             ? c.name
-            : action === "否词"
-              ? c.term
               : action === "改主图"
                 ? String(c.photo)
                 : ""
   const value = input ?? initial
   const encoded = cash ? String(Math.round(+value * 100)) : value.trim()
-  const valid = cash
+  const valid = action === "调整目标 ROAS"
+    ? /^[0-9]{1,10}(?:[.][0-9]{1,2})?$/.test(value) && +value > 0 && +value !== +initial
+    : cash
     ? Number(encoded) > 0 &&
       Number(encoded) < 1e10 &&
       /^\d+(\.\d{1,2})?$/.test(value) &&
-      +encoded !== (action === "改售价" ? c.price : action === "调竞价" ? c.bid : c.budget)
+      +encoded !== (action === "改售价" ? c.price : c.budget)
     : action === "补货"
       ? /^[1-9]\d{0,5}$/.test(value)
       : action === "改标题" || action === "改主图"
         ? !!encoded && encoded !== initial
         : true
-  const spend = api ? 0 : s.spend * (+encoded / c.bid)
-  const impact =
-    api ? (issue?.estimatedImpact ?? unavailable) : !days.length ? unavailable : action === "调竞价"
-      ? "假设点击和销售额不变、CPC 与竞价同比例变化，ACOS " +
-        pct(s.acos) +
-        " → " +
-        (s.sales ? pct(spend / s.sales) : unavailable) +
-        "，日均花费" +
-        (spend < s.spend ? "减少" : "增加") +
-        " R$ " +
-        money(Math.abs(s.spend - spend) / days.length)
-      : action === "改预算"
-        ? "每日预算上限 R$ " + money(c.budget) + " → " + describe(action, encoded)
-        : action === "改售价"
-          ? "假设销量和花费不变，ACOS " +
-            pct(s.acos) +
-            " → " +
-            (s.units && Number(encoded) > 0 ? pct(s.spend / (s.units * +encoded)) : unavailable)
-          : action === "补货"
-            ? "登记待入仓 " + encoded + " 件，不改变当前可售库存"
-            : action === "暂停"
-              ? "暂停投放，所选时段日均花费 R$ " + money(s.spend / days.length)
-              : action === "否词"
-                ? "屏蔽该搜索词，所选时段关联花费 R$ " + money(s.spend)
-                : "将更新本地配置，销售影响：" + unavailable
-  const entries = actions.filter((a) => a !== (c.paused ? "暂停" : "恢复"))
+  const impact = action === "调整目标 ROAS"
+    ? "目标过高可能减少曝光。修改后等 3–4 天再看，约 7 天评估。"
+    : action === "改预算"
+      ? "日均预算可结转。修改后等 3–4 天再看，约 7 天评估。"
+      : action === "补货" ? "只登记待入仓量" : "仅更新本地记录"
+  const entries = actions.filter(a => a !== (c.paused ? "暂停" : "恢复"))
+  const diagnostics = api?.configs.find(x => x.campaign === c.campaign)?.productAds
+  const unit = diagnostics?.economics
   function select(a: Action) {
     pick(a)
     edit(undefined)
@@ -117,20 +99,16 @@ export default function ActionPanel({
         ? "在投"
         : action === "恢复"
           ? "暂停"
-          : action === "否词"
-            ? "未屏蔽"
             : action === "补货"
               ? c.restock + " 件"
               : cash
                 ? "R$ " + initial
-                : describe(action, initial)
+                : describe(action, initial) || "未设置"
     const after =
       action === "暂停"
         ? "暂停"
         : action === "恢复"
           ? "在投"
-          : action === "否词"
-            ? "已屏蔽 " + encoded
             : action === "补货"
               ? c.restock + Number(encoded) + " 件"
               : describe(action, encoded)
@@ -151,6 +129,16 @@ export default function ActionPanel({
             </small>
           </div>
         </div>
+        <div className="notice6">
+          ROAS objetivo　<b>{c.productAds.target ?? "未设置"}</b>　报表 ROAS {display(s,"roas")}　预算使用率 {pct(s.usage)}
+          {!!c.productAds.closedDays && <small>诊断范围 · 最近 {c.productAds.closedDays} 个完整日　ROAS {c.productAds.closedRoas?.toFixed(2) ?? unavailable}　预算使用率 {pct(c.productAds.closedUsage ?? null)}</small>}
+          <small>{c.productAds.observation} · 日均预算 R$ {money(c.budget)}，余额可结转</small>
+          {diagnostics && <small>{diagnostics.sharedEligible ? "已满 7 天，满足共享预算年龄条件" : "未确认已满 7 天，不参与共享预算"}</small>}
+          {unit ? <small>单件净利 R$ {unit.profit} · 毛利率 {unit.margin} · {unit.breakEven
+            ? "保本 ROAS " + unit.breakEven + " · 参考 " + unit.lower + "–" + unit.upper
+            : "净利非正，无法保本"}</small> : <small>保本 ROAS 数据未接入 · 需售价、后台单件净收款和货盘成本</small>}
+          {c.productAds.tips.map(tip => <p key={tip}>建议 · {tip}</p>)}
+        </div>
         <div>
           {issue ? (
             issue.evidence
@@ -166,7 +154,7 @@ export default function ActionPanel({
               .join(" · ")
           ) : (
             <>
-              花费 R$ {money(s.spend)}　·　{s.orders} 单　·　ACOS {pct(s.acos)}
+              花费 R$ {money(s.spend)}　·　{s.orders} 单　·　辅助 ACOS {pct(s.acos)}
             </>
           )}
         </div>
@@ -183,31 +171,30 @@ export default function ActionPanel({
           <button className="btn6" aria-pressed={action === suggestion} onClick={() => select(suggestion)}>
             {suggestion}
           </button>
-          {issue?.reasonCode === "ACOS_OVER_TARGET" && (
+          {issue?.reasonCode === "ROAS_BELOW_TARGET" && (
             <button className="btn6" aria-pressed={action === "暂停"} onClick={() => select("暂停")}>
               暂停
             </button>
           )}
         </div>
         {!c.paused && (
-          <details>
-            <summary>其他操作</summary>{" "}
+          <details open>
+            <summary>活动设置</summary>
             <div className="row6">
-              {entries
-                .filter(
-                  (a) => a !== suggestion && !(issue?.reasonCode === "ACOS_OVER_TARGET" && a === "暂停"),
-                )
-                .map((a) => (
-                  <button
-                    key={a}
-                    className="btn6"
-                    disabled={a === "否词" && c.negative}
-                    aria-pressed={a === action}
-                    onClick={() => select(a)}
-                  >
-                    {a}
-                  </button>
-                ))}
+              {entries.filter(a => ["改预算", "调整目标 ROAS"].includes(a) && a !== suggestion).map(a =>
+                <button key={a} className="btn6" aria-pressed={a === action} onClick={() => select(a)}>{a}</button>
+              )}
+            </div>
+          </details>
+        )}
+        {!c.paused && (
+          <details>
+            <summary>本地商品与状态操作</summary>
+            <div className="row6">
+              {entries.filter(a => !["改预算", "调整目标 ROAS", suggestion].includes(a)
+                && !(issue?.reasonCode === "ROAS_BELOW_TARGET" && a === "暂停")).map(a =>
+                <button key={a} className="btn6" aria-pressed={a === action} onClick={() => select(a)}>{a}</button>
+              )}
             </div>
           </details>
         )}
@@ -239,7 +226,6 @@ export default function ActionPanel({
                   {cash ? " · BRL" : ""}
                   <input
                     key={action}
-                    readOnly={action === "否词"}
                     maxLength={80}
                     placeholder={action === "补货" ? "输入件数" : initial}
                     defaultValue={value}
@@ -282,13 +268,13 @@ export default function ActionPanel({
             </p>
           ))}
           <p>
-            {c.paused ? "暂停" : "在投"}　日预算 R$ {money(c.budget)}　竞价 R$ {money(c.bid)}
+            {c.paused ? "暂停" : "在投"}　日均预算 R$ {money(c.budget)}
           </p>
           <p>
             售价 R$ {money(c.price)} · ★ {c.rating}　库存 {stock.available} · 待入仓 {c.restock}
           </p>
           <p>
-            关键词 {c.keyword} / 搜索词 {c.term} {c.negative && "已否词"}
+            关键词 {c.keyword} / 搜索词 {c.term}
           </p>
           <div className="adStats">
             {keys

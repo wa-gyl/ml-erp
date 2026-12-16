@@ -2,7 +2,7 @@ import type { Change, Metrics } from "../ads"
 
 type Reason =
   | "LOSS_LIMIT" | "OVER_BUDGET" | "WATCH_EXPIRED" | "CTR_STOP" | "CVR_STOP" | "FULFILLMENT_RISK"
-  | "ACOS_OVER_TARGET"
+  | "ROAS_BELOW_TARGET"
   | "SPEND_NO_ORDER"
   | "HIGH_IMP_LOW_CTR"
   | "CLICK_NO_CONVERT"
@@ -61,18 +61,19 @@ function insight<A extends string>(
   }
 }
 export const byPriority = (a: { priority: number }, b: { priority: number }) => b.priority - a.priority
-const target = 15
 const money = (c: number) =>
   "R$ " + (c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 type AdFacts = Pick<Metrics, "spend" | "sales" | "orders" | "impressions" | "clicks" | "budget"> & {
   campaign: string
+  targetRoas: number | null
   strategy: string
   paused: boolean
   available: number
 }
 export function adRules(f: AdFacts) {
   const { spend, sales, orders, impressions, clicks, budget, paused } = f
-  const excess = Math.max(0, spend * 100 - sales * target) / 100
+  const target = f.targetRoas
+  const excess = target ? Math.max(0, spend - sales / target) : 0
   const findings: Insight<Change["action"]>[] = []
   function add(
     code: Reason,
@@ -86,7 +87,7 @@ export function adRules(f: AdFacts) {
       insight("活动", f.campaign, code, severity, excess, message, evidence, action, impact, action),
     )
   }
-  if (paused || f.strategy !== "稳定盈利") return { findings, issue: undefined, highCost: false, priority: 0, projected: 0, spend, sales }
+  if (!target || paused || f.strategy !== "稳定盈利") return { findings, issue: undefined, highCost: false, priority: 0, projected: 0, spend, sales }
   if (spend > 0 && !orders)
     add(
       "SPEND_NO_ORDER",
@@ -96,15 +97,15 @@ export function adRules(f: AdFacts) {
       "超目标花费 " + money(excess),
       "critical",
     )
-  else if (sales > 0 && spend * 100 > sales * target)
+  else if (sales > 0 && spend * target > sales)
     add(
-      "ACOS_OVER_TARGET",
-      "ACOS " + ((100 * spend) / sales).toFixed(2) + "% 超目标",
-      [fact("ACOS (%)", (100 * spend) / sales, target), fact("花费", spend, (sales * target) / 100)],
-      "调竞价",
+      "ROAS_BELOW_TARGET",
+      "ROAS " + (sales / spend).toFixed(2) + " 低于目标 " + target,
+      [fact("ROAS", sales / spend, target), fact("花费", spend, sales / target)],
+      "调整目标 ROAS",
       "超目标花费 " + money(excess),
     )
-  if (findings[0]?.reasonCode === "ACOS_OVER_TARGET")
+  if (findings[0]?.reasonCode === "ROAS_BELOW_TARGET")
     findings[0].suggestedAction.push({ action: "暂停", button: "暂停" })
   if (impressions >= 10000 && clicks * 100 < impressions)
     add(
@@ -122,34 +123,24 @@ export function adRules(f: AdFacts) {
       "改售价",
       "销售影响未接入",
     )
-  if (spend < budget)
+  if (budget && spend * 100 < budget * 80)
     add(
       "BUDGET_UNUSED",
-      "预算未花完",
+      "预算使用不足 80%，先查商品、库存、价格与目标 ROAS",
       [fact("花费", spend, budget)],
       "改预算",
       "未使用 " + money(budget - spend),
       "info",
     )
   const issue = findings.find((x) => x.severity !== "info")
-  const highCost = issue?.reasonCode === "SPEND_NO_ORDER" || issue?.reasonCode === "ACOS_OVER_TARGET"
+  const highCost = issue?.reasonCode === "SPEND_NO_ORDER" || issue?.reasonCode === "ROAS_BELOW_TARGET"
   return { findings, issue, highCost, priority: excess, projected: highCost ? excess : 0, spend, sales }
 }
 export function adConclusion(items: ReturnType<typeof adRules>[], length: number, filtered: boolean) {
   const issues = items.filter((x) => (filtered ? x.highCost : x.issue))
   const spend = items.reduce((n, x) => n + x.spend, 0),
     sales = items.reduce((n, x) => n + x.sales, 0)
-  const delta = spend * 100 - sales * target
-  const overall = sales
-    ? (delta > 0 ? "整体超目标" : "整体达标") +
-      "，ACOS " +
-      ((100 * spend) / sales).toFixed(2) +
-      "% " +
-      (delta > 0 ? "高于" : delta === 0 ? "等于" : "低于") +
-      "目标 " +
-      target +
-      "%"
-    : "暂无广告销售额，ACOS 无法计算"
+  const overall = spend ? "整体 ROAS " + (sales / spend).toFixed(2) : "暂无广告投入"
   if (!issues.length) return overall + "，没有在投活动需要处理。"
   const extra = (issues.reduce((n, x) => n + x.projected, 0) * 30) / length
   const count = issues.filter((x) => x.highCost).length

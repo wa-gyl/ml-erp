@@ -111,7 +111,7 @@ function DemoApprovals() {
 
 const fields: Record<string,string> = {
   purchase:"采购", inbound:"头程", commission:"佣金", last_mile:"尾程", packing:"打包", return_loss:"退款退货损失", net_profit:"净损益", reviews:"新增评价",
-  strategy:"打法", started:"阶段开始日", target_roas:"目标 ROAS", loss_limit:"亏损上限 R$",
+  target_metric:"目标指标", target_value:"目标值", exhausted_early:"日终前耗尽预算", strategy:"打法", started:"阶段开始日", target_roas:"目标 ROAS", loss_limit:"亏损上限 R$",
   watch_days:"观察期天数", goal_orders:"目标单量", goal_reviews:"目标评价", ctr_floor:"CTR 止损线 %", cvr_floor:"CVR 止损线 %",
   queue:"履约步骤", warehouse_id:"仓库编号", label_status:"面单", invoice_status:"发票", failure:"异常",
   address_missing:"地址缺失", street:"街道", task:"推仓任务", paused:"暂停", bid:"竞价 R$", budget:"预算 R$",

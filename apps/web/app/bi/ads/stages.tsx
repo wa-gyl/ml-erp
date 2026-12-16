@@ -86,7 +86,7 @@ export function Stages({notify}: {notify:(text:string)=>void}) {
           <button className="btn6 blue6" disabled={busy}>提交打法审批</button>
         </form>
         {error && <p role="alert" className="red6">{error}</p>}
-        <small>冷启动按实际净损益止损。曝光满 10,000 才检查 CTR，点击满 20 才检查 CVR。清空止损线即关闭对应提醒。稳定盈利按目标 ROAS 判断，留空沿用 ACOS 15%。</small>
+        <small>冷启动按实际净损益止损。曝光满 10,000 才检查 CTR，点击满 20 才检查 CVR。清空止损线即关闭对应提醒。稳定期优先使用活动的 ROAS objetivo，无明确目标不判断达标。</small>
       </div>
     </Drawer>}
   </section>

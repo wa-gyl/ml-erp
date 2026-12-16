@@ -15,6 +15,7 @@ const ad = (changes) =>
   adRules({
     campaign: "A",
     strategy: "稳定盈利",
+    targetRoas: 4,
     spend: 1500,
     sales: 10000,
     orders: 1,
@@ -45,11 +46,11 @@ const stock = (available, safety = 1) => ({
 })
 const empty = { orders: 0, sales: 0 }
 for (const [code, yes, no, values] of [
-  ["ACOS_OVER_TARGET", ad({ spend: 1501 }), ad({}), [15.01, 15]],
+  ["ROAS_BELOW_TARGET", ad({ spend: 2501 }), ad({ spend:2500 }), [10000/2501, 4]],
   ["SPEND_NO_ORDER", ad({ ...empty, spend: 1 }), ad({ ...empty, spend: 0 }), [1, 0]],
   ["HIGH_IMP_LOW_CTR", ad({ clicks: 99 }), ad({ clicks: 100 }), [10000, 10000]],
   ["CLICK_NO_CONVERT", ad({ ...empty, clicks: 20 }), ad({ ...empty, clicks: 19 }), [20, 20]],
-  ["BUDGET_UNUSED", ad({ budget: 1501 }), ad({}), [1500, 1501]],
+  ["BUDGET_UNUSED", ad({ budget: 1876 }), ad({ budget:1875 }), [1500, 1876]],
   ["LOW_STOCK", stock(1), stock(2), [1, 2]],
   ["OUT_OF_STOCK", stock(0), stock(1), [0, 2]],
   ["ORDER_EXPIRING_OR_OVERDUE", order({ minutes: 120 }), order({}), [120, 120]],
@@ -116,11 +117,11 @@ test("offline advisor leaves rules intact", () => {
 test("paused ads retain historical totals without triggering tasks",()=>{
  const p=ad({...empty,paused:true,clicks:30})
  assert.deepEqual(p.findings,[])
- assert.match(adConclusion([ad({spend:500}),p],30,false),/整体超目标.*20.00%.*没有/)
- assert.match(adConclusion([ad({spend:687})],30,false),/整体达标.*6.87%.*没有/)
+ assert.match(adConclusion([ad({spend:500}),p],30,false),/整体 ROAS 5.00.*没有/)
+ assert.match(adConclusion([ad({spend:687})],30,false),/整体 ROAS 14.56.*没有/)
 })
 test("seller actions match the primary reason",()=>{
- for(const [f,action] of [[{spend:1501,available:0},"调竞价"],[empty,"暂停"],[{clicks:99},"改主图"],[{...empty,spend:0},"改售价"]])assert.equal(ad(f).issue.suggestedAction[0].button,action)
+ for(const [f,action] of [[{spend:2501,available:0},"调整目标 ROAS"],[empty,"暂停"],[{clicks:99},"改主图"],[{...empty,spend:0},"改售价"]])assert.equal(ad(f).issue.suggestedAction[0].button,action)
 })
 
 
@@ -129,4 +130,10 @@ test("demo never applies profit alerts to cold, clearance or unset campaigns", (
     assert.equal(ad({ strategy, spend: 9000 }).issue, undefined)
     assert.equal(ad({ strategy, spend: 1000, orders: 0, sales: 0 }).issue, undefined)
   }
+})
+
+
+test("an absent objective never falls back to an ACOS target", () => {
+  assert.deepEqual(ad({targetRoas:null, spend:5000}).findings, [])
+  assert.equal(ad({budget:3000}).issue, undefined)
 })
