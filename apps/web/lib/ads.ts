@@ -24,7 +24,7 @@ export type Change = {
   before?: string
   after?: string
 }
-export const dimensions = ["活动", "广告组", "SKU", "搜索词"]
+export const dimensions = ["活动", "SKU"]
 type ProductAds = {
   target: string | null
   observation: string
@@ -34,20 +34,19 @@ type ProductAds = {
   closedRoas?: number | null
 }
 export const configs = seed.map((row) => {
-  const [sku, campaign, group, keyword, term] = row.slice(0, 5).map(String)
-  const [rating, budget, bid, impressions, clicks, spend, orders, organic, visits] = row.slice(5, 14).map(Number)
+  const [sku, campaign] = row.slice(0, 2).map(String)
+  const [rating, budget, bid, impressions, clicks, spend, orders, organic, visits] = row.slice(2, 11).map(Number)
   const item = product(sku)
   const order = readMock("orders").find((o) => o.sku === sku)!
   return {
     sku,
     campaign,
-    group,
-    keyword,
-    term,
+    family: "F-"+(801+readMock("products").indexOf(item)),
+    listing: readMock("mapping").find(m=>m.sku===sku)?.listing ?? null,
     rating,
     budget,
     bid,
-    productAds: {target: row[16] ? String(row[16]) : null, observation: "演示模式", tips: []} as ProductAds,
+    productAds: {target: row[13] ? String(row[13]) : null, observation: "演示模式", tips: []} as ProductAds,
     impressions,
     clicks,
     spend,
@@ -57,12 +56,12 @@ export const configs = seed.map((row) => {
     price: Math.round(order.price * 100),
     name: item.name,
     photo: item.photo,
-    paused: row[14] === true,
-    strategy: String(row[15]),
+    paused: row[11] === true,
+    strategy: String(row[12]),
   }
 })
 export type Config = (typeof configs)[number]
-// Explicit synthetic counts and cent amounts. One SKU, group and search term per campaign.
+// Explicit synthetic counts and cent amounts. One SKU per demo campaign.
 export function reports(length = 30, end = dateAt()) {
   const last = Date.parse(end) / day
   return Array.from({ length }, (_, index) => {

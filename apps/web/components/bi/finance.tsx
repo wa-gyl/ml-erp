@@ -2,12 +2,15 @@
 import Ledger from "@/components/ledger"
 import { useOperations } from "@/components/local-operations"
 import { FormEvent, useState } from "react"
-import { Download, Plus, CalendarDays, ChartColumn, Warehouse } from "lucide-react"
+import { Download, Plus, CalendarDays, Warehouse } from "lucide-react"
 import { Modal, money } from "@/components/ops"
 import { useLocal } from "@/lib/local"
 import { dateAt, sum } from "@/lib/bi"
 import mock from "@/mocks/finance.json"
 import "./finance.css"
+import {Profit,ProfitData} from "./profit"
+import {shift} from "./period"
+import {day} from "@/lib/bi"
 
 type Entry = { date: string; category: string; cents: number; warehouse: string; note: string }
 const brl = (n: number) => money(n / 100)
@@ -48,14 +51,25 @@ function DemoFinance({profit}: {profit: boolean}) {
   const revenue = totals[0],
     cost = sum(totals.slice(1)),
     net = revenue - cost
-  const summaries = profit
-    ? [
-        ["销售额", brl(revenue)],
-        ["总成本及退款", brl(cost)],
-        ["净利润", brl(net)],
-        ["净利率", percent(net, revenue)],
-      ]
-    : [["合计", brl(sum(totals))], ...types.map((t, i) => [t, brl(totals[i])])]
+  const summaries = [["合计", brl(sum(totals))], ...types.map((t, i) => [t, brl(totals[i])])]
+  function demoReport():ProfitData|null {
+    if(!rows.length)return null
+    const first=start||rows[rows.length-1].date,last=end||rows[0].date
+    const prior=shift(first,-((Date.parse(last)-Date.parse(first))/day+1))
+    const facts=[...saved,...base].filter(r=>r.date>=prior&&r.date<=last)
+    function summarize(items:Entry[]){
+      const sales=items.filter(r=>r.category==="销售额")
+      const income=sum(sales.map(r=>r.cents)), costs=sum(items.map(r=>r.cents))-income
+      return {"销售额":sales.length?String(income/100):null,"净利润":sales.length?String((income-costs)/100):null,
+      "净利率":income?percent(income-costs,income):null,"总成本及退款":String(costs/100)}
+    }
+    const costs=Object.fromEntries([["采购与头程","采购成本","头程"],["履约配送","尾程","打包"],["平台与广告","平台佣金","广告"],["退款","退款"]].map(([label,...keys])=>{
+      const entries=rows.filter(r=>keys.includes(r.category))
+      return [label,entries.length?String(sum(entries.map(r=>r.cents))/100):null]
+    }))
+    return {start:first,end:last,current:summarize(rows),previous:summarize(facts.filter(r=>r.date<first)),costs,
+    daily:Object.fromEntries(Array.from(new Set(facts.map(r=>r.date))).map(d=>[d,summarize(facts.filter(r=>r.date===d))]))}
+  }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
@@ -150,7 +164,7 @@ function DemoFinance({profit}: {profit: boolean}) {
         </button>
         {start && end && start > end && <span role="alert">开始日期不能晚于结束日期</span>}
       </div>
-      <div className="finSummary">
+      {profit?<Profit data={demoReport()}/>:(      <div className="finSummary">
         {summaries.map(([label, value]) => (
           <div key={label}>
             <small>{label}</small>
@@ -158,47 +172,8 @@ function DemoFinance({profit}: {profit: boolean}) {
           </div>
         ))}
       </div>
-      {profit && (
-        <section>
-          <h2>
-            <ChartColumn size={16} />
-            利润构成 <small>成本与退款均按正数扣减</small>
-          </h2>
-          <table>
-            <thead>
-              <tr>
-                <th>项目</th>
-                <th>方向</th>
-                <th>金额 (BRL)</th>
-                <th>占销售额</th>
-                <th>构成占比</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...types, "净利润"].map((t, i) => {
-                const v = totals[i] ?? net
-                return (
-                  <tr key={t}>
-                    <td>{t}</td>
-                    <td>{!i ? "收入" : i === types.length ? "结余" : "扣减"}</td>
-                    <td>{brl(v)}</td>
-                    <td>{percent(v, revenue)}</td>
-                    <td>
-                      <div className="finTrack">
-                        <div
-                          style={{
-                            width: revenue ? Math.min(100, (Math.abs(v) * 100) / revenue) + "%" : "0%",
-                          }}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </section>
-      )}
+)}
+      <details open={!profit}><summary hidden={!profit}>收入与成本明细 · {rows.length} 笔</summary>
       <section>
         <h2>
           <Warehouse size={16} />
@@ -229,6 +204,7 @@ function DemoFinance({profit}: {profit: boolean}) {
         </table>
         {!rows.length && <p>当前筛选条件下暂无明细</p>}
       </section>
+      </details>
       {open && (
         <Modal title={title} close={() => edit(false)}>
           <form onSubmit={submit}>

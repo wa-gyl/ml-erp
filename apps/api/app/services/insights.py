@@ -114,6 +114,11 @@ def fulfillment(o, position, now):
                       "critical" if minutes <= 0 else "warning")
 
 
+def campaign_label(c):
+    # Render old demo fixtures without rewriting persisted approvals or campaign history.
+    return c.name.split(" · ")[0] + " · Product Ads" if "keyword" in c.targeting else c.name
+
+
 def evaluate(db, start, end, now, stages):
     skus = {s.id: s.sku_code for s in db.scalars(scoped(Sku))}
     warehouses = {w.id: w.code for w in db.scalars(scoped(Warehouse))}
@@ -157,7 +162,7 @@ def evaluate(db, start, end, now, stages):
         if policy.strategy == STABLE:
             rows = closed
             if len(rows) >= 2:
-                yield from advertising(c.name, int(sum(r.spend for r in rows)*100),
+                yield from advertising(campaign_label(c), int(sum(r.spend for r in rows)*100),
                                        int(sum(r.sales for r in rows)*100), sum(r.orders for r in rows),
                                        sum(r.impressions for r in rows), sum(r.clicks for r in rows),
                                        int(sum(r.budget for r in rows)*100), target)
@@ -165,7 +170,7 @@ def evaluate(db, start, end, now, stages):
             available = [p.available for p in positions.values() if p.sku_id == c.sku_id]
             out = bool(available) and sum(available) <= 0
             for code, message, evidence, action in cold_alerts(policy, phase, state, out, risks[c.sku_id]):
-                yield finding("活动", c.name, code, 0, message, [evidence], [action],
+                yield finding("活动", campaign_label(c), code, 0, message, [evidence], [action],
                               "冷启动止损检查", "critical")
 
 

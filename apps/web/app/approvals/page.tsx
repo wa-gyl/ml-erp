@@ -120,7 +120,7 @@ const fields: Record<string,string> = {
   watch_days:"观察期天数", goal_orders:"目标单量", goal_reviews:"目标评价", ctr_floor:"CTR 止损线 %", cvr_floor:"CVR 止损线 %",
   queue:"履约步骤", warehouse_id:"仓库编号", label_status:"面单", invoice_status:"发票", failure:"异常",
   address_missing:"地址缺失", street:"街道", task:"推仓任务", paused:"暂停", bid:"竞价 R$", budget:"预算 R$",
-  name:"标题", negative:"否词", restock:"补货量", price:"售价 R$", photo:"主图", available:"可用库存", transit:"在途", state:"状态",
+  name:"标题", restock:"补货量", price:"售价 R$", photo:"主图", available:"可用库存", transit:"在途", state:"状态",
 }
 function display(key: string, value: unknown) {
   if (value == null || value === "") return "无"
