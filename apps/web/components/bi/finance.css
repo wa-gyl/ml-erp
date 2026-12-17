@@ -19,11 +19,7 @@
 .finance table{width:100%;text-align:left;table-layout:fixed}
 .finance th{background:#f6f8fb;color:#637085;font-weight:500}
 .finance :is(th,td){height:33px;border-top:1px solid #edf0f4;padding:0 16px;overflow-wrap:anywhere}
-.finance :is(th,td):nth-child(3),.finance section:has(.finTrack) :is(th,td):nth-child(4){text-align:right;font-variant-numeric:tabular-nums}
-.finance section:has(.finTrack) tr:last-child td{color:#126e56;background:#f2faf6;font-weight:600}
-.finTrack{background:#edf2fa;height:6px;border-radius:3px;overflow:hidden}
-.finTrack div{background:#6398fa;height:100%}
-.finance tbody tr:last-child .finTrack div{background:#16a279}
+.finance :is(th,td):nth-child(3){text-align:right;font-variant-numeric:tabular-nums}
 .finance p{text-align:center;padding:30px;color:var(--muted)}
 .finance .p2modal{width:490px;border-radius:6px;margin:auto}
 .finance form{display:grid;grid-template-columns:1fr 1fr;gap:15px;padding:18px 22px}

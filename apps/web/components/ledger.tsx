@@ -1,6 +1,7 @@
 "use client"
 import { FormEvent, useState } from "react"
 import Link from "next/link"
+import {Profit,ProfitData} from "./bi/profit"
 import { dateAt } from "@/lib/bi"
 import { useResource } from "./operation-form"
 import { useOperations } from "./local-operations"
@@ -17,7 +18,7 @@ type Entry = {
   units: number; received: number; state: string; progress: string
 }
 type Report = {
-  rows: Entry[]; summary: Record<string,string>; totals: Record<string,string>
+  profit:ProfitData|null; rows: Entry[]; summary: Record<string,string>; totals: Record<string,string>
   shares: Record<string,string>; categories: string[]; states: string[]
 }
 
@@ -65,18 +66,20 @@ function Records({path,book,category,filter,period}:{
   const rows=data.rows.filter(r=>!purchase||((!state||r.state===state)&&(r.number+r.supplier).toLowerCase().includes(search.trim().toLowerCase())))
   return <>
     <section className="box6 cap6 row6">
-      {Object.entries(data.summary).map(([label,value])=><div key={label} className="pr-8">
+      {profit?<h2>已批准收支</h2>:Object.entries(data.summary).map(([label,value])=><div key={label} className="pr-8">
         <small>{purchase?"期间采购总额":label}</small><b className="text-lg tabular-nums">{value}</b></div>)}
       {profit&&<button className="btn6 push6" disabled={!rows.length} onClick={()=>download(data,period)}>导出构成</button>}
       <button className={"btn6 blue6 "+(!profit?"push6":"")} onClick={()=>edit("new")}>＋ {books[book][1]}</button>
     </section>
     {draft&&<Editor key={draft==="new"?"new":draft.id} book={book} data={data} row={draft==="new"?undefined:draft} close={()=>edit(null)}/>}
-    {!purchase&&<section className="box6 cap6">
+    {profit&&<Profit data={data.profit}/>}
+    {!purchase&&!profit&&<section className="box6 cap6">
       <h2>{profit?"利润构成":"按费用类型汇总"}</h2>
       <div className="flex justify-between pt-3">{Object.entries(data.totals).map(([k,v])=>
-        <div key={k}><small>{k}</small><b className="tabular-nums">{v}</b>{profit&&<small>{data.shares[k]}</small>}</div>)}</div>
+        <div key={k}><small>{k}</small><b className="tabular-nums">{v}</b></div>)}</div>
     </section>}
-    <section className="box6 scroll6">
+    <details className="box6 scroll6" open={!profit}>
+      <summary hidden={!profit}>收入与成本明细 · {rows.length} 笔</summary>
       <div className="row6 cap6"><h2>登记明细</h2>
         {purchase&&<><input placeholder="搜索采购单号或供应商" value={search} onChange={e=>find(e.target.value)}/>
           <select aria-label="筛选状态" value={state} onChange={e=>choose(e.target.value)}><option value="">全部状态</option>
@@ -96,7 +99,7 @@ function Records({path,book,category,filter,period}:{
           <td><Link className="link6" href={"/approvals#approval-"+r.approval_id}>#{r.approval_id}</Link></td>
         </tr>)}</tbody></table>
       {!rows.length&&<div className="empty6">暂无匹配的已批准记录</div>}
-    </section>
+    </details>
   </>
 }
 

@@ -10,7 +10,7 @@ from app.models.operations import Campaign, Daily, OperationApproval, Position, 
 from app.models.orders import Order
 from app.models.sku import Sku
 from app.scope import scoped
-from app.services.insights import BRT, NEXT, URGENT_MINUTES, ad_summary, current
+from app.services.insights import BRT, NEXT, URGENT_MINUTES, ad_summary, current, campaign_label
 
 
 def review_value(action, data):
@@ -19,7 +19,7 @@ def review_value(action, data):
     if "bid" in data or "budget" in data:
         return "R$ " + str(data.get("bid", data.get("budget")))
     if "targeting" in data:
-        key = {"改主图": "photo", "否词": "negative", "补货": "restock", "改标题": "name", "改售价": "price"}[action]
+        key = {"改主图": "photo", "补货": "restock", "改标题": "name", "改售价": "price"}[action]
         value = data["targeting"].get(key)
         if key == "price" and value is not None:
             return f"R$ {value / 100:.2f}"
@@ -112,11 +112,11 @@ def workspace(db, days, end):
         stage = stages[c.id]
         configs.append(dict(productAds=stage.pop("productAds"), available=available,
                             strategy=stage["policy"].strategy, stage=stage, dbId=c.id,
-                            sku=skus[c.sku_id].sku_code, campaign=c.name,
+                            sku=skus[c.sku_id].sku_code, campaign=campaign_label(c),
                             paused=c.paused, budget=int(c.budget*100), bid=int(c.bid*100),
                             price=t.get("price", prices.get(c.sku_id)), name=t.get("name", skus[c.sku_id].name),
-                            group=t["group"], keyword=t["keyword"], term=t["term"], rating=float(t["rating"]),
-                            photo=t.get("photo"), negative=bool(t.get("negative")), restock=t.get("restock", 0)))
+                            listing=c.listing, rating=float(t["rating"]) if t.get("rating") else None,
+                            photo=t.get("photo"), restock=t.get("restock", 0)))
     period = scoped(Daily).where(Daily.date.between(end - timedelta(days=2*days-1), end))
     for d in db.scalars(period.order_by(Daily.date, Daily.campaign_id)):
         rows.append(dict(date=d.date, acos=d.spend/d.sales if d.sales else None, sku=skus[campaigns[d.campaign_id].sku_id].sku_code, dbId=d.campaign_id,
@@ -125,11 +125,13 @@ def workspace(db, days, end):
                          spend=int(d.spend*100), sales=int(d.sales*100), total=int(d.total*100), budget=int(d.budget*100)))
     approved = scoped(OperationApproval).filter_by(kind="campaign", status="approved")
     for a in db.scalars(approved.order_by(OperationApproval.decided_at.desc())):
+        if a.action == "否词":
+            continue
         history.append(dict(sku=skus[campaigns[a.key].sku_id].sku_code, dbId=a.key, action=a.action,
                             value=a.command.get("value", ""), time=int(a.decided_at.timestamp()*1000),
                             before=review_value(a.action, a.before), after=review_value(a.action, a.after)))
     selected = [r for r in rows if r["date"] > end - timedelta(days=days)]
-    modes = {c.name: stages[c.id]["policy"].strategy for c in campaigns.values()}
+    modes = {campaign_label(c): stages[c.id]["policy"].strategy for c in campaigns.values()}
     alerts = {}
     for f in findings:
         if f.objectType == "活动" and f.severity != "info":

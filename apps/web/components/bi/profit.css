@@ -1,0 +1,67 @@
+.profitMain {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 12px;
+}
+.profitKpis,
+.profitBody {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.profitBody {
+  margin-top: 12px;
+  grid-template-columns: 2fr 1fr;
+}
+.profitMain .profitKpis button,
+.profitBody > div {
+  background: white;
+  border: 1px solid #e1e6ee;
+  border-radius: 6px;
+  padding: 15px 18px;
+  display: block;
+  text-align: left;
+}
+.profitMain .profitKpis button[aria-pressed="true"] {
+  border-color: #3773ed;
+  box-shadow: inset 3px 0 #3773ed;
+}
+.profitKpis b {
+  display: block;
+  font-size: 23px;
+  margin: 7px 0;
+}
+.profitBody h2 {
+  display: flex;
+  gap: 10px;
+  padding: 0 !important;
+  font-size: 14px;
+  font-weight: 600;
+}
+.profitMain .profitBody p {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid #edf0f5;
+}
+.profitMain small {
+  color: #64748b;
+  font-weight: 400;
+}
+.finance:has(.profitMain) {
+  padding-top: 13px;
+  display: block;
+}
+.finance:has(.profitMain) header,
+.finance:has(.profitMain) .finFilter {
+  margin-bottom: 12px;
+}
+.finance details {
+  background: white;
+  border: 1px solid #e1e6ee;
+  border-radius: 6px;
+}
+.finance summary {
+  padding: 14px;
+  cursor: pointer;
+}

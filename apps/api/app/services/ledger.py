@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal
 from uuid import UUID
@@ -89,6 +89,43 @@ def rate(part, total):
     return str((Decimal(part) * 100 / total).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)) + "%"
 
 
+def profit_summary(totals):
+    revenue = totals["销售额"]
+    cost = sum(totals.values()) - revenue
+    net = revenue - cost
+    return {"销售额": str(revenue), "总成本及退款": str(cost), "净利润": str(net), "净利率": rate(net, revenue)}
+
+
+def profit_view(db, entries, start, end):
+    if not entries:
+        return None
+    first, last = start or entries[-1].day, end or entries[0].day
+    span = (last-first).days + 1
+    # Bound the comparison by the earliest representable calendar day.
+    prior = first - timedelta(days=min(span, first.toordinal()-1))
+    earlier = db.scalars(scoped(LedgerEntry).filter_by(book="profit")
+                         .where(LedgerEntry.day >= prior, LedgerEntry.day < first)).all()
+    def summarize(items):
+        totals = dict.fromkeys(CATEGORIES["profit"], Decimal("0.00"))
+        for entry in items:
+            totals[entry.category] += entry.amount
+        result = profit_summary(totals)
+        if not any(e.category == "销售额" for e in items):
+            result = dict.fromkeys(result, None)
+        return result
+
+    daily = {}
+    for entry in [*earlier, *entries]:
+        daily.setdefault(entry.day, []).append(entry)
+    groups = {}
+    for label, categories in [("采购与头程", ("采购成本", "头程")), ("履约配送", ("尾程", "打包")),
+                              ("平台与广告", ("平台佣金", "广告")), ("退款", ("退款",))]:
+        amounts = [e.amount for e in entries if e.category in categories]
+        groups[label] = str(sum(amounts)) if amounts else None
+    return dict(start=first, end=last, previous=summarize(earlier), current=summarize(entries),
+                costs=groups, daily={str(day): summarize(items) for day, items in daily.items()})
+
+
 def report(db, book, start, end, category):
     if start and end and start > end:
         raise HTTPException(422, "开始日期不能晚于结束日期")
@@ -113,9 +150,8 @@ def report(db, book, start, end, category):
     shares = {}
     if book == "profit":
         revenue = totals["销售额"]
-        cost = total - revenue
-        net = revenue - cost
-        summary = {"销售额": str(revenue), "总成本及退款": str(cost), "净利润": str(net), "净利率": rate(net, revenue)}
+        summary = profit_summary(totals)
         shares = {k: rate(v, revenue) for k, v in totals.items()}
-    return dict(rows=rows, totals={k: str(v) for k, v in totals.items()}, summary=summary, shares=shares,
+    return dict(rows=rows, profit=profit_view(db, entries, start, end) if book == "profit" else None,
+                totals={k: str(v) for k, v in totals.items()}, summary=summary, shares=shares,
                 states=STATES, categories=CATEGORIES.get(book, []))

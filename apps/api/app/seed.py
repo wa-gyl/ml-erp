@@ -144,13 +144,13 @@ def seed(db, directory):
 
     # Same calendar-day series as apps/web/lib/ads.ts, 30 days plus the prior period.
     for i, data in enumerate(read("ads")):
-        sku, name, group, keyword, term, rating, budget, bid, imp, clicks, cost, orders, organic, visits, paused, mode, target = data
+        sku, name, rating, budget, bid, imp, clicks, cost, orders, organic, visits, paused, mode, target = data
         listings = {m["listing"] for m in links if m["sku"] == sku}
         cid = insert(Campaign, name=name, listing=next(iter(listings)) if len(listings) == 1 else None, sku_id=skus[sku], paused=paused,
                      launched_on=now.date()-timedelta(days=4 if mode == COLD else 59),
                      target_metric="ROAS" if target else None, target_value=target,
                      budget=Decimal(budget)/100, bid=Decimal(bid)/100,
-                     targeting=dict(photo=photos[sku], group=group, keyword=keyword, term=term, rating=str(rating)))
+                     targeting=dict(photo=photos[sku], rating=str(rating)))
         insert(Strategy, level="SKU", ref=str(skus[sku]), strategy=mode,
                started=now.date()-timedelta(days=4 if mode == COLD else 59),
                **(dict(watch_days=14, loss_limit=300, ctr_floor=Decimal("0.80"), cvr_floor=3, goal_orders=10, goal_reviews=3) if mode == COLD else {}))
