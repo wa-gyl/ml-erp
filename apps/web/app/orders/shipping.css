@@ -1,0 +1,55 @@
+.ship .shipNotice {
+  padding: 10px 14px;
+  background: #fff6e4;
+  color: #956014;
+  border: 1px solid #f4dfb3;
+  border-radius: 5px;
+  margin-bottom: 12px;
+}
+.ship table :is(td, th) {
+  padding: 10px 7px;
+}
+.ship table small {
+  font-size: 11px;
+}
+.ship select {
+  max-width: 134px;
+}
+.ship .waveRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+  font-size: 12px;
+}
+.shippingLabel {
+  border: 2px solid #233247;
+  border-radius: 4px;
+  margin: 16px auto;
+  padding: 22px;
+  width: 305px;
+  line-height: 2.1;
+  font-size: 15px;
+}
+.shippingLabel.a4Label {
+  width: 90%;
+  padding: 46px;
+}
+.shippingLabel strong {
+  font-size: 21px;
+}
+.shippingLabel hr {
+  margin: 14px 0;
+  border-color: #233247;
+}
+.shippingLabel b {
+  font-size: 12px;
+  color: #966124;
+}
+
+.shipReason {
+  max-width: 132px;
+  white-space: normal;
+}

@@ -89,7 +89,8 @@ def workspace(db, days, end):
         button = "打单" if o.queue == 3 and o.label_status else NEXT[o.queue]
         ticket = next((t for t in tickets if t.order_id == o.id), None)
         jobs.append(dict(
-            id=o.number, dbId=o.id, sku=skus[o.sku_id].sku_code, itemName=skus[o.sku_id].name,
+            id=o.number, dbId=o.id, work=o.shipping_work or {}, invoiceState=o.invoice_status,
+            printState=o.label_status, sku=skus[o.sku_id].sku_code, itemName=skus[o.sku_id].name,
             queue=o.queue, qty=o.qty, price=float(o.price), warehouse=warehouses[o.warehouse_id],
             name=o.buyer, city=o.city, variant=o.variant, addressMissing=o.address_missing, street=o.street,
             logistics=o.shipping_service, label=bool(o.label_status), printed=o.label_status == "已打印",

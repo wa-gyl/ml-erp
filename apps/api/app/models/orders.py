@@ -1,3 +1,4 @@
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, Numeric, Text, UniqueConstraint
 from sqlalchemy.orm import mapped_column
 
@@ -9,6 +10,7 @@ class Order(LegacyScope, Base):
     __tablename__ = "orders"
 
     id = mapped_column(BigInteger, primary_key=True)
+    shipping_work = mapped_column(JSONB)
     shipping_provider = mapped_column(Text)
     shipping_service = mapped_column(Text)
     tracking_number = mapped_column(Text)

@@ -56,7 +56,11 @@ export const groups: Record<string, string[][]> = {
     ["配对管理", "/pricing/mapping"],
   ],
   交易分析: trading,
-  订单管理: [["履约风险", "/orders"], ...[0, 7, 1, 3, 2, 4, 5, 6].map((i) => queues[i])],
+  订单管理: [
+    ["全部订单", "/orders/all"], ["近期订单", "/orders/recent"], ["历史订单", "/orders/archive"],
+    ["履约风险", "/orders"], ...[0, 7, 1, 2, 3, 4, 5, 6].map((i) => queues[i]),
+    ["波次拣货", "/orders/waves"], ["自动打单", "/orders/auto"], ["分拣组包", "/orders/packing"],
+  ],
   库存管理: stockViews,
 }
 export const titles: Record<string, string> = Object.fromEntries(

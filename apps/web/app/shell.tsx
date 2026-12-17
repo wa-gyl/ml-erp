@@ -124,7 +124,7 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
                     >
                       {title}
                       {pinned.includes(to) && <Pin size={12} />}
-                      {name === "订单管理" && (
+                      {name === "订单管理" && (to==="/orders" || queues.some(q=>q[1]===to)) && (
                         <small>
                           {
                             items.filter((o) =>

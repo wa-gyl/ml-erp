@@ -1924,6 +1924,66 @@
         "title": "Review",
         "type": "object"
       },
+      "Shipping": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "同步订单",
+              "生成波次",
+              "拣货",
+              "分拣",
+              "组包",
+              "打印",
+              "自动打单",
+              "模拟打印失败",
+              "开票",
+              "模拟开票失败",
+              "开始上传",
+              "模拟上传失败",
+              "完成上传",
+              "推仓",
+              "发货",
+              "确认揽收",
+              "搁置",
+              "恢复"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "template": {
+            "default": "热敏 100×150",
+            "enum": [
+              "热敏 100×150",
+              "A4"
+            ],
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "request_id",
+          "action"
+        ],
+        "title": "Shipping",
+        "type": "object"
+      },
       "Shop": {
         "properties": {
           "currency": {
@@ -4091,6 +4151,52 @@
         "summary": "Rename",
         "tags": [
           "商品运营"
+        ]
+      }
+    },
+    "/api/v1/ops/shipping": {
+      "post": {
+        "operationId": "shipping_api_v1_ops_shipping_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Shipping"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Shipping",
+        "tags": [
+          "本地运营"
         ]
       }
     },

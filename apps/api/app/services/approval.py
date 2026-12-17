@@ -66,12 +66,15 @@ def campaign_patch(c, action, value):
 
 
 def order_patch(db, o, action, value, retry):
-    require(o.number and o.queue != 5)
+    require(o.number and (o.queue != 5 or action == "同步订单"))
+    work = o.shipping_work or {}
+    if action == "同步订单":
+        return dict(shipping_work={**work, "sync": work.get("sync", 0) + 1})
     if o.queue == 6:
         require(action in ("恢复", "恢复待分配"))
         prev = db.scalar(scoped(Step).filter_by(order_id=o.id).where(Step.queue != 6)
                          .order_by(Step.id.desc()).limit(1))
-        return dict(queue=prev.queue if prev and action == "恢复" else 0)
+        return dict(queue=prev.queue if prev and (action == "恢复" or work.get("wave")) else 0)
     if action == "搁置":
         return dict(queue=6)
     if action == "补地址":
@@ -80,7 +83,7 @@ def order_patch(db, o, action, value, retry):
     warehouse = o.warehouse_id
     if action == "分仓":
         w = db.scalar(scoped(Warehouse).filter_by(code=value))
-        require(w and o.queue != 4, "请检查仓库和订单状态")
+        require(w and o.queue != 4 and not work.get("wave"), "请检查仓库和订单状态")
         warehouse = w.id
     pos = db.scalar(scoped(Position).filter_by(sku_id=o.sku_id, warehouse_id=warehouse).with_for_update())
     if action == "分仓":
@@ -93,29 +96,74 @@ def order_patch(db, o, action, value, retry):
         if retry and insight.reasonCode in ("PUSH_FAILED", "INVOICE_FAILED", "LABEL_REJECTED"):
             continue
         raise HTTPException(409, insight.message)
+    if action in ("生成波次", "拣货", "分拣", "组包"):
+        require(o.queue == 2 and o.invoice_status == "已开票" and o.label_status == "已打印",
+                "请选择已开票、已打印的待发货订单")
+        stages = {"生成波次": (None, "待拣货"), "拣货": ("待拣货", "待分拣"),
+                  "分拣": ("待分拣", "待组包"), "组包": ("待组包", "已组包")}
+        start, end = stages[action]
+        require(work.get("progress") == start, "波次步骤不匹配")
+        require(action != "生成波次" or value.startswith("W-"), "请在波次拣货页生成波次")
+        return dict(shipping_work={**work, "wave": work.get("wave", value), "progress": end})
+    invoice = action in ("开票", "模拟开票失败", "开始上传", "模拟上传失败", "完成上传")
+    printing = action in ("打印", "自动打单", "模拟打印失败", "打单")
     expected = "打单" if o.queue == 3 and o.label_status else NEXT[o.queue]
-    require(action == expected and o.queue != 0, "请先" + expected)
+    if invoice:
+        require(o.queue == 1, "订单不在开票队列")
+    elif printing:
+        require(o.queue in (2, 3), "请选择待打单或待发货订单")
+        require(action != "打单" or (o.queue == 3 and o.label_status), "请先取面单")
+    else:
+        require(action == expected and o.queue != 0, "请先" + expected)
     auth = {"开票": ("invoice", "发票系统"), "打单": ("ml", "美客多"),
             "取面单": ("ml", "美客多"), "推仓": ("warehouse", "海外仓")}
-    if action in auth:
-        key, name = auth[action]
+    gate = "开票" if invoice else "打单" if printing else action
+    if gate in auth:
+        key, name = auth[gate]
         setting = db.scalar(scoped(IntegrationSetting).filter_by(key=key).with_for_update())
         require(setting and setting.status == "authorized" and not expired(read(setting)),
                 "请先在设置里完成 " + name + " 授权")
-    if action == "开票":
+    if invoice:
         require(locked(db, Sku, o.sku_id).ncm, "缺少人工确认的 NCM，请先完成税务复核")
-    if action in ("打单", "取面单", "发货"):
+        transitions = {
+            "开票": ((None, "未开票", "待开票", "开票失败"), "开票中"),
+            "模拟开票失败": (("开票中",), "开票失败"),
+            "开始上传": (("开票中", "上传失败"), "上传中"),
+            "模拟上传失败": (("上传中",), "上传失败"),
+            "完成上传": (("上传中",), "已开票"),
+        }
+        allowed, status = transitions[action]
+        require(o.invoice_status in allowed, "请按开票队列的当前步骤处理")
+        return dict(queue=3 if status == "已开票" else 1, invoice_status=status,
+                    failure=status if status.endswith("失败") else "")
+    if printing or action in ("取面单", "发货"):
         require(o.invoice_status == "已开票", "请先开票")
+    if printing:
+        template = value or "热敏 100×150"
+        require(template in ("热敏 100×150", "A4"), "请选择演示模板")
+        failed = action == "模拟打印失败"
+        return dict(queue=o.queue if failed else 2, label_status="失败" if failed else "已打印",
+                    shipping_work={**work, "template": template, "prints": work.get("prints", 0)+1}, failure="")
     if action == "发货":
+        require(not work.get("wave") or work.get("progress") == "已组包", "请先完成波次组包")
         require(o.label_status == "已打印", "请先打印面单")
     patch = {"推仓": dict(queue=3 if o.invoice_status == "已开票" else 1),
-             "开票": dict(queue=3, invoice_status="已开票"), "取面单": dict(label_status="已取面单"),
-             "打单": dict(queue=2, label_status="已打印"), "发货": dict(queue=4),
+             "取面单": dict(label_status="已取面单"),
+             "发货": dict(queue=4),
              "确认揽收": dict(queue=5)}[action]
     return dict(**patch, failure="")
 
 
 def plan(db, kind, key, action, command):
+    if kind == "shipping":
+        rows, before, after = [], {}, {}
+        for oid in command["ids"]:
+            row, number, old, new = plan(db, "order", oid, action, command)
+            rows.append(row)
+            before[number], after[number] = old, new
+        if action == "生成波次":
+            require(len({r.warehouse_id for r in rows}) == 1, "波次不能跨仓库")
+        return rows, f"{action} · {len(rows)} 单", before, after
     if kind == "pair":
         pos = locked(db, Position, key)
         return products.pair_plan(db, pos, locked(db, Sku, pos.sku_id),
@@ -181,8 +229,13 @@ def plan(db, kind, key, action, command):
         fields = ["paused"]
     elif kind == "order":
         subject = row.number
-        patch = order_patch(db, row, action, value, command.get("retry", False))
-        fields = ["queue", "warehouse_id", "label_status", "invoice_status", "failure", "address_missing"]
+        try:
+            patch = order_patch(db, row, action, value, command.get("retry", False))
+        except HTTPException as exc:
+            if "ids" in command and exc.status_code == 409:
+                raise HTTPException(409, f"{row.number} · {exc.detail}") from exc
+            raise
+        fields = ["shipping_work", "sku_id", "qty", "queue", "warehouse_id", "label_status", "invoice_status", "failure", "address_missing"]
     elif kind == "daily":
         day = date.fromisoformat(command["date"])
         subject = row.name + " " + command["date"]

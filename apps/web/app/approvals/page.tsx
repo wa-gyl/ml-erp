@@ -122,8 +122,13 @@ const fields: Record<string,string> = {
   address_missing:"地址缺失", street:"街道", task:"推仓任务", paused:"暂停", bid:"竞价 R$", budget:"预算 R$",
   name:"标题", negative:"否词", restock:"补货量", price:"售价 R$", photo:"主图", available:"可用库存", transit:"在途", state:"状态",
 }
-function display(key: string, value: unknown) {
+function display(key: string, value: unknown):string {
   if (value == null || value === "") return "无"
+  if (typeof value === "object") {
+    const labels:Record<string,string> = {...fields,shipping_work:"发货",progress:"进度",wave:"波次",template:"模板",prints:"打印次数",sync:"同步次数"}
+    return Object.entries(value).filter(([k])=>!["ordered","paidAt","tag","channel","sku_id"].includes(k))
+      .map(([k,v])=> (labels[k]??k)+" "+display(k,v)).join(" · ")
+  }
   if (key === "book") return ({purchase:"采购",profit:"利润",full:"FULL仓费用"} as Record<string,string>)[String(value)]
   if (key === "queue") return queueNames[Number(value)]
   if (key === "price") return (Number(value) / 100).toFixed(2)

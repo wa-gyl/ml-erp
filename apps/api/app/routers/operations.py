@@ -1,6 +1,7 @@
 """Local operations. Owner authorization and explicit approval for all changes."""
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from uuid import UUID
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
@@ -278,6 +279,12 @@ def submit(db, kind, key, action, command, request_id=None):
         if db.scalar(scoped(OperationApproval).filter_by(request_id=request_id)):
             raise HTTPException(409, "该请求已提交，请在审批中心核对")
     _, subject, before, after = plan(db, kind, key, action, command)
+    if kind in ("order", "shipping"):
+        ids = set(command.get("ids", [key]))
+        for other in db.scalars(scoped(OperationApproval).filter_by(status="pending")
+                                .where(OperationApproval.kind.in_(("order", "shipping")))):
+            if ids.intersection(other.command.get("ids", [other.key])):
+                raise HTTPException(409, "订单已有待审单，请先到审批中心处理")
     pending = scoped(OperationApproval).filter_by(kind=kind, status="pending")
     if kind not in ("ncm", "pair", "rename"):
         pending = pending.filter_by(subject=subject)
@@ -309,7 +316,29 @@ def change_strategy(key: int, level: Literal["SKU", "链接", "活动"], data: P
 
 @router.post("/approvals", status_code=202, response_model=ApprovalView)
 def propose(data: Proposal, db: DB):
+    if data.kind == "order" and data.action not in (
+        "分仓", "搁置", "恢复", "恢复待分配", "补地址", "推仓", "开票", "取面单", "打单", "发货", "确认揽收"
+    ):
+        raise HTTPException(409, "请在订单处理页提交对应操作")
     return submit(db, data.kind, data.key, data.action, dict(value=data.value, retry=data.retry))
+
+
+class Shipping(Input):
+    ids: list[Annotated[int, Field(gt=0, strict=True)]] = Field(min_length=1, max_length=100)
+    request_id: UUID
+    action: Literal["同步订单", "生成波次", "拣货", "分拣", "组包", "打印", "自动打单", "模拟打印失败",
+                    "开票", "模拟开票失败", "开始上传", "模拟上传失败", "完成上传", "推仓", "发货",
+                    "确认揽收", "搁置", "恢复"]
+    template: Literal["热敏 100×150", "A4"] = "热敏 100×150"
+
+
+@router.post("/shipping", status_code=202, response_model=ApprovalView)
+def shipping(data: Shipping, db: DB):
+    ids = sorted(set(data.ids))
+    if len(ids) != len(data.ids):
+        raise HTTPException(422, "订单重复")
+    value = "W-" + data.request_id.hex if data.action == "生成波次" else data.template
+    return submit(db, "shipping", ids[0], data.action, dict(ids=ids, value=value, retry=True), data.request_id)
 
 
 def sources():
@@ -358,7 +387,18 @@ def decide(key: int, data: Decision, db: DB, clients: Clients, actor=Depends(use
             a.execution_error = result["values"].get("error") or None
         if a.kind == "entry":
             row.approval_id = a.id
-        for field, value in ({} if a.kind in ("sync", "push", "cost", "setting", "pair") else after).items():
+        if a.kind == "shipping":
+            for order in row:
+                for field, value in after[order.number].items():
+                    if before[order.number][field] != value:
+                        setattr(order, field, value)
+                action = a.action
+                if "打印" in action or action == "自动打单":
+                    action += " · " + a.command["value"]
+                db.add(Step(**scope(), order_id=order.id, queue=order.queue, action=action,
+                            failed=a.action.endswith("失败")))
+            row = None
+        for field, value in ({} if a.kind in ("shipping", "sync", "push", "cost", "setting", "pair") else after).items():
             if before.get(field) != value:
                 if value is not None and row.__table__.c[field].type.python_type is Decimal:
                     value = Decimal(value)
