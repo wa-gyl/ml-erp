@@ -1,9 +1,9 @@
 "use client"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import { ChevronDown, Settings, Pin, UserRound, Globe2 } from "lucide-react"
-import { mainMenu, queues, groups, systemMenu } from "@/lib/bi-nav"
+import { titles, mainMenu, queues, groups, systemMenu } from "@/lib/bi-nav"
 import { Order, orderList } from "@/lib/operations"
 import { useLocal } from "@/lib/local"
 import { hint } from "@/lib/demo"
@@ -11,6 +11,7 @@ import { LocalOperations, useOperations } from "@/components/local-operations"
 import { ToolFrame } from "./tool-frame"
 
 import "./bi.css"
+import "./whale.css"
 import "./v6.css"
 
 function showHint({ target }: React.SyntheticEvent) {
@@ -35,6 +36,13 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
   const path = usePathname()
   const api = useOperations()
   const live = ["/", "/bi/ads", "/approvals", "/pricing", "/pricing/mapping", "/tax/pending", "/bi/products", "/aftersales", "/bi/full", "/bi/profit", "/purchase"].includes(path) || path.startsWith("/settings") || path.startsWith("/orders") || path.startsWith("/inventory")
+  const router = useRouter()
+  const [tabs, setTabs] = useState(["/"])
+  const label = (url:string) => titles[url] || (url.startsWith("/settings") ? "设置" : "工作台")
+  useEffect(() => setTabs(old => old.includes(path) ? old : [...old,path]), [path])
+  useEffect(() => {
+    document.querySelector(".workspaceTabs .current")?.scrollIntoView({inline:"nearest",block:"nearest"})
+  }, [tabs])
   const settings = path.startsWith("/settings")
   const [changes] = useLocal<Record<string, Partial<Order>>>("v6.orders", {})
   const items = api?.jobs ?? orderList(changes)
@@ -149,7 +157,15 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
           设置
         </Link>
       </aside>
-      <div className="biContent">{area}</div>
+      <div className="biContent">
+        <div className="workspaceTabs">{tabs.map((url,i) => <div key={url} className={url===path?"current":""}>
+          <Link href={url}>{label(url)}</Link>
+          {i>0 && <button aria-label={"关闭"+label(url)} onClick={()=>{
+            if(path===url) router.push(tabs[i-1])
+            setTabs(tabs.filter(t=>t!==url))
+          }}>×</button>}
+        </div>)}</div>
+        {area}</div>
     </div>
   )
 }

@@ -7,6 +7,7 @@
   "items": [
     {
       "name": "Mariana Costa",
+      "topic": "产品兼容性",
       "sku": "HL-AU-001",
       "state": "未读",
       "time": "10:32",
@@ -15,6 +16,7 @@
     },
     {
       "name": "Lucas Santos",
+      "topic": "商品规格",
       "sku": "HL-HM-028",
       "state": "未读",
       "time": "10:16",
@@ -23,6 +25,7 @@
     },
     {
       "name": "Pedro Lima",
+      "topic": "商品规格",
       "sku": "HL-LT-052",
       "state": "超时",
       "time": "昨天 17:45",
@@ -31,6 +34,7 @@
     },
     {
       "name": "Ana Silva",
+      "topic": "颜色库存",
       "sku": "HL-EL-016",
       "state": "已回复",
       "time": "昨天 16:20",
@@ -39,6 +43,7 @@
     },
     {
       "name": "Bruno Rocha",
+      "topic": "配送范围",
       "sku": "HL-AU-017",
       "state": "未读",
       "time": "09:25",
@@ -47,6 +52,7 @@
     },
     {
       "name": "Julia Alves",
+      "topic": "产品兼容性",
       "sku": "HL-PC-034",
       "state": "已回复",
       "time": "昨天 11:50",

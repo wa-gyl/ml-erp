@@ -23,6 +23,7 @@ import { useLocal } from "@/lib/local"
 import { readMock } from "@/lib/adapter"
 import support from "@/mocks/support.json"
 import "./home.css"
+import { Overview } from "@/components/bi/overview"
 
 export default function Home() {
   const { jobs, counts, now } = useJobs()
@@ -46,7 +47,7 @@ export default function Home() {
       inventory[0]?.suggestedAction[0].button,
     ],
     [
-      api ? "广告阶段提醒" : "稳定盈利期广告提醒",
+      api ? "广告阶段提醒" : "高花费低产出广告",
       api?.adCount ?? trouble.length,
       "/bi/ads?risk=high",
       ChartNoAxesCombined,
@@ -76,6 +77,8 @@ export default function Home() {
   if (!now) return <p className="p-6">正在核对今日任务…</p>
   return (
     <main className="desk">
+      <Overview />
+      <section id="today">
       <div className="title6">
         <h1>今日行动台</h1>
         <small>{api?.store ?? "HLSBRASIL"} · 巴西站</small>
@@ -122,6 +125,7 @@ export default function Home() {
           </details>
         </>
       )}
+      </section>
     </main>
   )
 }
