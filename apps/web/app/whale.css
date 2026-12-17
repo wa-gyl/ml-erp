@@ -1,0 +1,124 @@
+.workspaceTabs,
+.workspaceTabs > div {
+  display: flex;
+  align-items: center;
+}
+.workspaceTabs {
+  background: white;
+  gap: 4px;
+  border-bottom: 1px solid #dfe5ee;
+  overflow: auto;
+  padding: 0 14px;
+  height: 35px;
+  font-size: 12px;
+  color: #60718a;
+}
+.workspaceTabs > div {
+  white-space: nowrap;
+  gap: 10px;
+  padding: 7px 12px;
+  border-bottom: 2px solid transparent;
+}
+.workspaceTabs .current {
+  color: var(--blue);
+  background: #eff5ff;
+  border-color: currentColor;
+}
+.workspaceTabs button {
+  font-size: 15px;
+  line-height: 14px;
+}
+.biRail nav > div:nth-child(12),
+.biRail nav > a:nth-child(12) {
+  border-top: 1px solid #ffffff20;
+}
+.whStats,
+.desk #today .actionTiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.whStats > div {
+  padding: 13px 16px;
+  color: #617089;
+  border-right: 1px solid #edf0f5;
+  white-space: nowrap;
+}
+.whStats strong {
+  display: block;
+  color: #1c2b42;
+  font-size: 21px;
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.whStats strong.na {
+  font-size: 14px;
+  line-height: 31px;
+  color: #8593a6;
+}
+.desk #today .actionTiles a {
+  border: 0;
+  border-right: 1px solid var(--line);
+  gap: 10px;
+  padding: 18px;
+}
+.whPlot {
+  width: 100%;
+  height: 166px;
+  font-size: 11px;
+  fill: #74859c;
+}
+.whBands {
+  display: flex;
+  justify-content: space-around;
+  align-items: end;
+  height: 135px;
+  background: repeating-linear-gradient(to top, transparent 0 31px, #edf1f7 31px 32px);
+}
+.whBands div {
+  width: 16%;
+  text-align: center;
+  font-size: 12px;
+}
+.whBands i {
+  display: block;
+  width: 36%;
+  background: #4782fb;
+  border-radius: 3px 3px 0 0;
+  margin: 4px auto;
+}
+.whTable {
+  max-height: 290px;
+}
+.whTable th {
+  position: sticky;
+  top: 0;
+}
+.whChat {
+  display: grid;
+  grid-template-columns: 32% auto;
+  min-height: 460px;
+}
+.whChat > div:first-child {
+  border-right: 1px solid #e5eaf3;
+}
+.whChat button.thread {
+  display: block;
+  text-align: left;
+  padding: 14px 18px;
+  width: 100%;
+  border-bottom: 1px solid #edf0f5;
+}
+.whChat button.thread[aria-pressed="true"] {
+  background: #eef5ff;
+  box-shadow: inset 3px 0 #3174ff;
+}
+.whChat article {
+  padding: 22px;
+}
+.whChat blockquote {
+  background: #f5f8fc;
+  padding: 16px;
+  margin: 18px 0;
+  line-height: 2;
+}
