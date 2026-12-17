@@ -10,10 +10,10 @@ import { orderConclusion, urgentMinutes } from "@/lib/insights/rules"
 import { Job, useJobs, active, remaining, risks } from "@/lib/risk"
 import { brt, hint } from "@/lib/demo"
 import { queues } from "@/lib/bi-nav"
-import { Order, queueNames, queuePaths } from "@/lib/operations"
+import { queueNames, queuePaths } from "@/lib/operations"
 import { stock as demoStock } from "@/lib/stock-health"
-import { authorized, names, pathFor, Key } from "@/lib/integrations"
-import { advance, nextAction, next, block, stages } from "@/lib/fulfillment"
+import { pathFor, Key } from "@/lib/integrations"
+import { nextAction, next, stages } from "@/lib/fulfillment"
 import { product } from "@/lib/adapter"
 import { Drawer } from "@/components/panel"
 import { Modal } from "@/components/ops"
@@ -22,8 +22,8 @@ import "./orders.css"
 
 type Result = { id: string; reason: string; key?: Key }
 const status = (j: Job) =>
-  j.buffering ? "Buffering" : j.failure === "开票失败" ? j.failure : j.invoiced ? "已开票" : "未开票"
-const label = (j: Job) => (j.printed ? "已打印" : j.label ? "已取面单" : "待取面单")
+  j.buffering ? "Buffering" : j.failure === "开票失败" ? j.failure : j.invoiceState || (j.invoiced ? "已开票" : "未开票")
+const label = (j: Job) => j.printState || (j.printed ? "已打印" : j.label ? "已取面单" : "待取面单")
 const batch = ["开票", "打单", "发货"]
 function Orders() {
   const api = useOperations()
@@ -35,10 +35,10 @@ function Orders() {
   const risk = risks.indexOf(mode)
 
   const focus = queue < 0 && !mode && !params.has("order")
-  const { jobs, counts, changes, save, base, now } = useJobs()
+  const { jobs, counts, base, now } = useJobs()
   const [search, query] = useState(params.get("order") || ""),
     [selection, select] = useState<string[]>([])
-  const [selected, show] = useState(""),
+  const [selected, show] = useState(params.get("order") || ""),
     [move, choose] = useState(""),
     [address, edit] = useState("")
   const [busy, run] = useState(false),
@@ -56,7 +56,7 @@ function Orders() {
     .filter(Boolean)
   const rows = jobs.filter(
     (j) =>
-      (queue === -1 ? active(j) : j.queue === queue) &&
+      (queue === -1 ? params.has("order") || active(j) : j.queue === queue) &&
       (mode === "urgent"
         ? j.urgent
         : mode === "blocked"
@@ -82,11 +82,6 @@ function Orders() {
             ? "优先处理"
             : "全部待履约"
   const current = queue < 0 ? rows[0]?.queue : queue
-  const patch = (j: Job, change: Partial<Order>, action: string) => ({
-    ...changes[j.id],
-    ...change,
-    steps: [...(j.steps || []), { action, at: brt(Date.now()), failed: false }],
-  })
   async function perform(action: string, items: Job[], retry = false, value = "") {
     if (busy || !items.length) return
     if (!window.confirm(api ? "提交 " + items.length + " 单" + action + "审批？批准后仅在本地生效。" : "确认对 " + items.length + " 单" + (retry ? "重试" : "执行") + action + "？" + hint))
@@ -113,30 +108,8 @@ function Orders() {
       run(false)
       return
     }
-    const permitted = !key || (await authorized(key).catch(() => false))
-    const updated = { ...changes }
-    const result: Result[] = []
-    for (const j of items) {
-      const reason = block(j, action, retry)
-      if (reason) result.push({ id: j.id, reason })
-      else if (key && !permitted)
-        result.push({ id: j.id, reason: "请先在设置里完成 " + names[key] + " 授权", key })
-      else {
-        updated[j.id] = patch(j, { ...advance(j, action), failure: "" }, action)
-        result.push({ id: j.id, reason: "" })
-      }
-    }
-    for (const r of result.filter((x) => x.reason)) {
-      const j = items.find((x) => x.id === r.id)!
-      updated[j.id] = {
-        ...changes[j.id],
-        steps: [...(j.steps || []), { at: brt(Date.now()), action: action + " · " + r.reason, failed: true }],
-      }
-    }
-    save(updated)
     setLast(action)
-    report(result)
-    select([])
+    report(items.map(j=>({id:j.id,reason:"演示只读，请切换本地 API 后提交审批"})))
     run(false)
   }
   function remedy(j: Job) {
@@ -365,8 +338,7 @@ function Orders() {
                       <button
                         className="link6"
                         onClick={() =>
-                          api ? perform("恢复待分配", [j]) : window.confirm("确认恢复待分配？" + hint) &&
-                          save({ ...changes, [j.id]: patch(j, { queue: 0 }, "恢复待分配") })
+                          perform("恢复待分配", [j])
                         }
                       >
                         恢复
@@ -406,28 +378,8 @@ function Orders() {
                     className="btn6 blue6 push6"
                     disabled={x.available < moving.qty}
                     onClick={() => {
-                      if (api) {
-                        choose("")
-                        return void perform("分仓", [moving], false, x.warehouse)
-                      }
-                      save({
-                        ...changes,
-                        [moving.id]: patch(
-                          moving,
-                          {
-                            queue: 7,
-                            warehouse: x.warehouse,
-                            task: "WH-" + moving.id.slice(-8),
-                            failure: "",
-                            pushed: false,
-                            printed: false,
-                            label: false,
-                          },
-                          "分仓",
-                        ),
-                      })
                       choose("")
-                      report([])
+                      void perform("分仓", [moving], false, x.warehouse)
                     }}
                   >
                     确认分仓
@@ -449,10 +401,8 @@ function Orders() {
               const line = String(new FormData(e.currentTarget).get("line")).trim()
               if (!line) return
               const j = jobs.find((x) => x.id === address)!
-              if (api) { edit(""); return void perform("补地址", [j], false, line) }
-              save({ ...changes, [address]: patch(j, { addressMissing: false, street: line }, "补地址") })
               edit("")
-              report([])
+              void perform("补地址", [j], false, line)
             }}
           >
             <input required name="line" placeholder="模拟街道、门牌号" />
@@ -469,10 +419,8 @@ function Orders() {
             choose(picked.id)
           }}
           hold={() => {
-            if (api) { show(""); return void perform("搁置", [picked]) }
-            if (!window.confirm("确认搁置该订单？" + hint)) return
-            save({ ...changes, [picked.id]: patch(picked, { queue: 6 }, "搁置") })
             show("")
+            void perform("搁置", [picked])
           }}
         />
       )}

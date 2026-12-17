@@ -125,7 +125,10 @@ def seed(db, directory):
     order_ids, prices = {}, {}
     for o in read("orders"):
         prices.setdefault(o["sku"], Decimal(o["price"]))
-        oid = insert(Order, number=o["id"], sku_id=skus[o["sku"]], warehouse_id=warehouses[o["warehouse"]],
+        paid = now - timedelta(minutes=o["paid"], days=45 if o["queue"] == 5 else 0)
+        work = dict(ordered=int((paid-timedelta(minutes=5)).timestamp()*1000),
+                    paidAt=int(paid.timestamp()*1000), tag=o["tag"], channel="网点" if o["agency"] else "直送")
+        oid = insert(Order, shipping_work=work, number=o["id"], sku_id=skus[o["sku"]], warehouse_id=warehouses[o["warehouse"]],
                      price=o["price"], qty=o["qty"], queue=o["queue"], buyer=o["name"], city=o["city"],
                      variant=o["variant"], address_missing=o["addressMissing"], task=o.get("task"),
                      deadline=now+timedelta(seconds=o["deadline"]), shipping_service=o["logistics"],

@@ -11,6 +11,8 @@ export const stockViews = [
 const initial = readMock("orders")
 export type Step = { action: string; at: string; failed: boolean }
 export type Order = Omit<(typeof initial)[number], "task"> & {
+  invoiceState?: string
+  printState?: string
   task?: string
   street?: string
   pushed?: boolean

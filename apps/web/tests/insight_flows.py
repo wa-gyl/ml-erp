@@ -47,7 +47,7 @@ with sync_playwright() as pw:
     search.fill("NO-MATCH")
     expect(note).to_contain_text("没有订单")
 
-    page.goto(base + "/orders/pending")
+    page.goto(base + "/orders?risk=all")
     page.get_by_label("全选订单").check()
     ship = page.get_by_text("批量发货", exact=True)
     page.once("dialog", lambda d: d.dismiss())
@@ -57,7 +57,7 @@ with sync_playwright() as pw:
     page.once("dialog", lambda d: d.accept())
     ship.click()
     expect(page.locator(".result6")).to_be_visible()
-    saved = page.evaluate("JSON.parse(localStorage.getItem('v6.orders'))")
-    assert {v["steps"][-1]["failed"] for v in saved.values()} == {True, False}
+    expect(page.locator(".result6")).to_contain_text("演示只读")
+    assert page.evaluate("localStorage.getItem('v6.orders')") is None
     browser.close()
-    print("Rule scope, offline advisor, cancellation and local history PASS")
+    print("Rule scope, offline advisor, cancellation and read-only shipping demo PASS")
