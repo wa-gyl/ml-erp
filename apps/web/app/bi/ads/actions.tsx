@@ -48,6 +48,7 @@ export default function ActionPanel({
   commit: (entry: Change) => Promise<string>
 }) {
   const api = useOperations()
+  const restricted = (a:Action)=>["改预算","调整目标 ROAS"].includes(a)
   const [action, pick] = useState<Action>(suggestion)
   const [input, edit] = useState<string>(),
     [confirm, ask] = useState(false),
@@ -125,7 +126,7 @@ export default function ActionPanel({
           <div>
             <b>{c.name}</b>
             <small>
-              {c.sku} · {c.campaign} / {c.group}
+              {c.sku} · {c.campaign}
             </small>
           </div>
         </div>
@@ -168,31 +169,15 @@ export default function ActionPanel({
           ) : (
             <b>{c.paused ? "已暂停 · 复盘" : "手动操作"}</b>
           )}
-          <button className="btn6" aria-pressed={action === suggestion} onClick={() => select(suggestion)}>
-            {suggestion}
-          </button>
-          {issue?.reasonCode === "ROAS_BELOW_TARGET" && (
-            <button className="btn6" aria-pressed={action === "暂停"} onClick={() => select("暂停")}>
-              暂停
-            </button>
-          )}
+          {!restricted(suggestion)&&<button className="btn6" aria-pressed={action === suggestion} onClick={() => select(suggestion)}>{suggestion}</button>}
         </div>
-        {!c.paused && (
-          <details open>
-            <summary>活动设置</summary>
-            <div className="row6">
-              {entries.filter(a => ["改预算", "调整目标 ROAS"].includes(a) && a !== suggestion).map(a =>
-                <button key={a} className="btn6" aria-pressed={a === action} onClick={() => select(a)}>{a}</button>
-              )}
-            </div>
-          </details>
-        )}
+        <small>仅 CBT 店铺支持预算查询及调整。本土店暂不支持调整预算或目标 ROAS。</small>
         {!c.paused && (
           <details>
             <summary>本地商品与状态操作</summary>
             <div className="row6">
               {entries.filter(a => !["改预算", "调整目标 ROAS", suggestion].includes(a)
-                && !(issue?.reasonCode === "ROAS_BELOW_TARGET" && a === "暂停")).map(a =>
+                ).map(a =>
                 <button key={a} className="btn6" aria-pressed={a === action} onClick={() => select(a)}>{a}</button>
               )}
             </div>
@@ -203,6 +188,7 @@ export default function ActionPanel({
             {notice}
           </div>
         )}
+        {!restricted(action)&&<>
         {!confirm && (
           <>
             {action === "改主图" ? (
@@ -260,6 +246,7 @@ export default function ActionPanel({
             </button>
           )}
         </div>
+        </>}
         <details>
           <summary>商品与投放数据</summary>
           {findings.slice(issue ? 1 : 0).map((f) => (
@@ -273,9 +260,7 @@ export default function ActionPanel({
           <p>
             售价 R$ {money(c.price)} · ★ {c.rating}　库存 {stock.available} · 待入仓 {c.restock}
           </p>
-          <p>
-            关键词 {c.keyword} / 搜索词 {c.term}
-          </p>
+
           <div className="adStats">
             {keys
               .filter((k) => !["spend", "orders", "acos"].includes(k))

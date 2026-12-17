@@ -155,3 +155,22 @@ def test_store_boundary_and_disabled_owner(demo, monkeypatch):
     assert not client.get(url).json()
     apply(client, pending)
     assert client.get(url).json()[0]["values"]["app_id"] == "1024"
+
+
+def test_profit_view_compares_equal_periods_and_only_approved_entries(demo):
+    client, _ = demo
+    path = PATH + "/profit?start=2026-11-02&end=2026-11-03"
+    assert client.get(path).json()["profit"] is None
+    for day, category, amount in [("2026-10-30", "销售额", "900.00"), ("2026-10-31", "销售额", "10.00"),
+                                  ("2026-11-02", "销售额", "20.07"), ("2026-11-02", "采购成本", "5.01"),
+                                  ("2026-11-02", "头程", "0.02"), ("2026-11-03", "退款", "1.03")]:
+        apply(client, client.post(PATH, json=entry(day=day, category=category, amount=amount)))
+    assert client.post(PATH, json=entry(category="打包", amount="99")).status_code == 202
+    data = client.get(path).json()
+    view = data["profit"]
+    assert view["current"] == data["summary"]
+    assert view["current"]["净利润"] == "14.01"
+    assert view["previous"]["销售额"] == "10.00"
+    assert view["daily"]["2026-11-02"]["净利润"] == "15.04"
+    assert view["daily"]["2026-11-03"]["净利率"] is None
+    assert view["costs"] == {"采购与头程": "5.03", "履约配送": None, "平台与广告": None, "退款": "1.03"}

@@ -1,7 +1,7 @@
 "use client"
 import { useOperations } from "@/components/local-operations"
 import { useState } from "react"
-import { ChartNoAxesCombined, Clock3 } from "lucide-react"
+import { Clock3 } from "lucide-react"
 import { Spark } from "@/components/bi/chart"
 import { useLocal } from "@/lib/local"
 import {
@@ -10,12 +10,11 @@ import {
   reports,
   stats,
   display,
-  keys,
-  labels,
   dimensions,
   analyzeAds,
   money,
   pct,
+  actions,
   unavailable,
 } from "@/lib/ads"
 import { defaultRules, stockHealth } from "@/lib/stock-health"
@@ -27,97 +26,13 @@ import { Stages } from "./stages"
 import ActionPanel from "./actions"
 import "./ads.css"
 
-function Trend({ points }: { points: (ReturnType<typeof stats> & { date: string })[] }) {
-  const days = points.map((p) => p.date)
-
-  const max = Math.max(...points.map((p) => Math.max(p.sales, p.spend)), 1)
-  const maxRate = Math.max(...points.map((p) => p.acos || 0), 0.01)
-  const x = (i: number) => 55 + ((i + 0.5) * 935) / days.length
-  const width = Math.min(19, 370 / days.length)
-  return (
-    <div className="box6">
-      <div className="row6 cap6">
-        <ChartNoAxesCombined size={16} />
-        <h2>逐日趋势</h2>
-        <small>左轴 BRL · 右轴 ACOS</small>
-        <div className="row6 push6 adLegend">
-          <i />
-          广告花费
-          <i />
-          广告销售额
-          <i />
-          ACOS
-        </div>
-      </div>
-      <svg className="adChart" viewBox="0 0 1050 166" aria-label="广告花费、广告销售额与 ACOS 逐日趋势">
-        {[0, 0.5, 1].map((t) => (
-          <g key={t}>
-            <path d={`M55 ${136 - t * 114}H990`} stroke="#e5eaf3" strokeDasharray="4 3" />
-            <text x={48} textAnchor="end" y={140 - t * 114}>
-              {money(max * t)}
-            </text>
-            <text x={998} y={140 - t * 114}>
-              {pct(maxRate * t)}
-            </text>
-          </g>
-        ))}
-        {points.map((s, i) => (
-          <g key={i}>
-            <title>
-              {days[i] +
-                " · 花费 " +
-                money(s.spend) +
-                " · 销售额 " +
-                money(s.sales) +
-                " · ACOS " +
-                pct(s.acos)}
-            </title>
-            {[s.spend, s.sales].map((v, j) => (
-              <rect
-                key={j}
-                x={x(i) - width * 1.1 + j * width * 1.2}
-                y={136 - (v / max) * 114}
-                width={width}
-                height={(v / max) * 114}
-                rx="2"
-                fill={j ? "#9bc7ff" : "#306eff"}
-              />
-            ))}
-            <text x={x(i)} y={156} textAnchor="middle">
-              {i % Math.ceil(days.length / 10) === 0 ? days[i].slice(5) : ""}
-            </text>
-          </g>
-        ))}
-        <polyline
-          points={points.map((s, i) => x(i) + "," + (136 - ((s.acos || 0) / maxRate) * 114)).join(" ")}
-          fill="none"
-          stroke="#e08a20"
-          strokeWidth="2"
-        />
-        {points.map((s, i) => (
-          <circle
-            key={i}
-            cx={x(i)}
-            cy={136 - ((s.acos || 0) / maxRate) * 114}
-            r={Math.min(4, width / 2)}
-            fill="white"
-            stroke="#e08a20"
-            strokeWidth="2"
-          >
-            <title>{pct(s.acos)}</title>
-          </circle>
-        ))}
-      </svg>
-    </div>
-  )
-}
-const main = ["spend", "sales", "roas", "usage"] as const
+import Traffic from "./traffic"
 const shift = (date: string, n: number) => new Date(Date.parse(date) + n * day).toISOString().slice(0, 10)
 export default function Ads({ risk }: { risk: boolean }) {
   const [stored, save] = useLocal<Change[]>("v6.ads", [])
   const api = useOperations()
   const [notice, notify] = useState("")
-  const log = api?.history ?? stored.map((x) => ({
+  const log = api?.history ?? stored.filter(x=>actions.includes(x.action)).map((x) => ({
     ...x,
     action: (String(x.action) === "改价"
       ? "改售价"
@@ -136,7 +51,7 @@ export default function Ads({ risk }: { risk: boolean }) {
   const start = shift(end, 1 - length)
   const rows = api ? api.rows.filter(r => r.date >= start) : reports(length, end)
   const previous = api ? api.rows.filter(r => r.date < start) : reports(length, shift(start, -1))
-  const now = api?.report.current ?? stats(rows), prev = api?.report.previous ?? stats(previous)
+  const now = api?.report.current ?? stats(rows)
   const groupByDay = new Map<string, Daily[]>()
   for (const row of api ? [] : rows) {
     if (!groupByDay.has(row.date)) groupByDay.set(row.date, [])
@@ -157,22 +72,9 @@ export default function Ads({ risk }: { risk: boolean }) {
   }).sort(byPriority) : analyzeAds(rows, stockHealth(rules), log)
   const issues = objects.filter((o) => (risk && !api ? o.highCost : o.issue))
   const picked = objects.find((o) => o.item.campaign === selected)
-  function metric(k: keyof typeof now) {
-    const v = now[k],
-      p = prev[k]
-    const complete = api?.report.complete ?? true
-    const diff = api ? api.report.diff[k] : p && v !== null ? (v - p) / p : null
-    return (
-      <div key={k} title={"上期 " + (complete ? display(prev, k) : unavailable)}>
-        <small>{labels[k]}</small>
-        <b>{display(now, k)}</b>
-        <small>较上期 {diff === null ? unavailable : (diff > 0 ? "+" : "") + pct(diff)}</small>
-      </div>
-    )
-  }
   const button = (o: (typeof objects)[number]) => (
     <button className="btn6" onClick={() => select(o.item.campaign)}>
-      {o.item.paused ? "复盘/恢复" : (o.issue?.suggestedAction[0].button ?? "查看详情")}
+      {o.item.paused ? "复盘/恢复" : (["调整目标 ROAS","改预算"].includes(o.suggestion) ? "查看诊断" : o.issue?.suggestedAction[0].button ?? "查看详情")}
     </button>
   )
   return (
@@ -180,7 +82,7 @@ export default function Ads({ risk }: { risk: boolean }) {
       <div className="title6">
         <h1>广告流量</h1>
         <small>
-          {start} 至 {end}　对比 {shift(start, -length)} 至 {shift(start, -1)}
+          巴西时间 UTC-3　{start} 至 {end}　对比 {shift(start, -length)} 至 {shift(start, -1)}
         </small>
         <div className="row6 push6">
           {[7, 14, 30].map((n) => (
@@ -226,13 +128,9 @@ export default function Ads({ risk }: { risk: boolean }) {
       )}
       {notice && <a className="notice6" href="/approvals">{notice} · 前往审批中心 →</a>}
       {api && daily.length < length && <p className="cap6">所选周期有缺失，仅汇总已入库的 {daily.length} 天。</p>}
+      <Traffic {...{rows,previous,start,length}} items={objects.map(o=>o.item)} select={select}/>
       <section className="box6">
         <RuleNote text={api ? api.adConclusion : "整体 ROAS " + display(now, "roas") + " · 稳定盈利期 " + issues.length + " 条在投活动需处理。切换本地 API 查看冷启动止损与阶段进度。"} items={issues.flatMap((o) => o.findings)} />{" "}
-        {rows.length > 0 && <div className="adStats">{main.map(metric)}</div>}
-        <details>
-          <summary>更多指标</summary>
-          <div className="adStats">{keys.filter((k) => !main.some((m) => m === k)).map(metric)}</div>
-        </details>
       </section>
       <section className="box6">
         <h2 className="cap6">
@@ -278,7 +176,7 @@ export default function Ads({ risk }: { risk: boolean }) {
                     const c = o.item
                     return (
                       <tr key={c.campaign} onClick={() => select(c.campaign)}>
-                        <td>{[c.campaign, c.group, c.sku, c.term][dim]} <small>{c.strategy}</small></td>
+                        <td>{[c.campaign, c.sku][dim]} <small>{c.strategy}</small></td>
                         <td>{money(o.s.spend)}</td>
                         <td>{o.s.orders}</td>
                         <td>{display(o.s,"roas")} / {c.productAds.target ?? "未设置"}</td>
@@ -320,7 +218,7 @@ export default function Ads({ risk }: { risk: boolean }) {
       <section className="box6">
         <details>
           <summary>看逐日明细</summary>
-          {daily.length > 0 && <Trend points={daily} />}
+
           <table className="nums6 adDaily">
             <thead>
               <tr>

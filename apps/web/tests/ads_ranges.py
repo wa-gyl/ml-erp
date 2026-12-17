@@ -24,21 +24,13 @@ def check_period(page, days):
     start = date.fromisoformat(rows[0][0])
     assert [r[0] for r in rows] == [(start + timedelta(days=i)).isoformat() for i in range(days)]
     spend, sales, orders = [sum(number(r[i]) for r in rows) for i in (1, 2, 3)]
-    cards = page.locator(".adStats").first
-    actual = [number(v) for v in cards.locator("b").all_inner_texts()]
-    assert actual[:2] == [spend, sales]
-    assert abs(actual[2] - sales / spend) <= Decimal("0.005")
-    more = page.get_by_text("更多指标", exact=True)
-    more.click()
-    order_card = page.locator(".adStats").nth(1).locator("div").filter(has_text="广告订单")
-    assert number(order_card.locator("b").inner_text()) == orders
-    metrics = page.locator(".adStats").nth(1).locator("div")
-    budget = number(metrics.filter(has_text="累计预算").locator("b").inner_text())
-    acos = number(metrics.filter(has_text="ACOS").first.locator("b").inner_text())
-    assert abs(actual[3] - 100 * spend / budget) <= Decimal("0.005")
-    assert abs(acos - 100 * spend / sales) <= Decimal("0.005")
-    more.click()
-    previous = cards.locator("div").evaluate_all("ds => ds.map(d => d.title.slice(3))")
+    cards = page.locator(".trafficKpis")
+    actual = cards.locator("b").all_inner_texts()
+    assert [number(actual[i]) for i in (2, 1)] == [spend, sales]
+    assert abs(number(actual[12]) - sales / spend) <= Decimal("0.005")
+    assert abs(number(actual[11]) - 100 * spend / sales) <= Decimal("0.005")
+    assert sum(map(number, page.locator(".salesGrid tbody td:nth-child(12)").all_inner_texts())) == orders
+    previous = cards.locator("button").evaluate_all("ds => ds.map(d => d.title.slice(3).split(' · ')[0])")
     custom(page, (start - timedelta(days=days)).isoformat(), (start - timedelta(days=1)).isoformat())
     assert cards.locator("b").all_inner_texts() == previous
     print(days, spend, sales, orders, "PASS")
@@ -48,9 +40,9 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     page.goto(os.getenv("BASE_URL", "http://localhost:3000") + "/bi/ads")
-    expect(page.locator(".adStats b:visible")).to_have_count(4)
+    expect(page.locator(".trafficKpis b:visible")).to_have_count(16)
     assert 0 < page.locator(".issueAd:visible").count() <= 5
-    expect(page.locator("main table:visible")).to_have_count(0)
+    expect(page.locator(".adDaily:visible")).to_have_count(0)
     page.get_by_text("看逐日明细", exact=True).click()
     check_period(page, 30)
     for n in (7, 14, 30):

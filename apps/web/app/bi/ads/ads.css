@@ -23,3 +23,14 @@
 .roasLine b{font-weight:500;color:#2457bd}
 .roasLine:hover{background:#f5f8ff}
 .roasLine span:last-child,.roasHelp{color:#56657a;line-height:1.8}
+.trafficKpis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));overflow:hidden;font-variant-numeric:tabular-nums}
+.trafficKpis button{text-align:left;color:#576785;padding:11px 10px;font-size:12px;border-right:1px solid #edf0f5;border-bottom:1px solid #edf0f5;white-space:nowrap}
+.trafficKpis button:hover,.trafficKpis button[aria-pressed=true]{background:#f0f6ff;color:#225fdc;box-shadow:inset 0 -2px #3274ff}
+.trafficKpis b{display:block;font-size:18px;color:#182640;line-height:31px}
+.trafficKpis .missing{color:#8795a8;font-size:13px}
+.adDesk .salesGrid thead tr:first-child th{text-align:center;border-right:1px solid #dce3ed;background:#eef4ff;color:#365990}
+.salesGrid tr>:first-child:not(thead tr:nth-child(2) th){position:sticky;left:0;background:white;box-shadow:2px 0 4px #20344a0c}
+.adDesk .salesGrid td{font-variant-numeric:tabular-nums}
+.adDesk .salesGrid button:hover{color:#2f6bff}
+.adDesk .salesGrid tr>td:first-child,.adDesk .salesGrid th[rowspan]{min-width:268px}
+.adDesk .salesGrid button span{white-space:normal;overflow-wrap:anywhere;max-width:192px}
