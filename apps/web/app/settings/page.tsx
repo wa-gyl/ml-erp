@@ -18,6 +18,7 @@ import {
 import { Key, Setting, UserError, pathFor } from "@/lib/integrations"
 import { useOperations } from "@/components/local-operations"
 import { useResource } from "@/components/operation-form"
+import Authorization from "./authorization"
 import "./settings.css"
 
 const sections = [
@@ -334,21 +335,24 @@ function Card({ kind, row }: { kind: Key; row?: Setting }) {
 }
 export default function Settings() {
   const slug = usePathname().split("/")[2]
-  const section = sections.find((s) => s[0] === slug)?.[0] || "ml"
+  const section = slug === "authorization" ? slug : sections.find((s) => s[0] === slug)?.[0] || "ml"
   return useOperations() ? <Connected section={section}/> : <View section={section} rows={[]}/>
 }
 
-function Connected({section}:{section:Key}) {
+function Connected({section}:{section:Key | "authorization"}) {
   const {data,loading}=useResource<Setting[]>("settings/integrations")
   return data ? <View section={section} rows={data}/> : loading
 }
 
-function View({section, rows}:{section:Key; rows:Setting[]}) {
+function View({section, rows}:{section:Key | "authorization"; rows:Setting[]}) {
   const api = useOperations()
   return (
     <main className="settingsView">
       <aside className="panel">
         <h2>系统设置</h2>
+        <Link href="/settings/authorization" aria-current={section === "authorization" ? "page" : undefined}>
+          <ShieldCheck size={16} />店铺授权
+        </Link>
         {sections.map(([id, title, Icon]) => (
           <Link key={id} href={pathFor(id)} aria-current={section === id ? "page" : undefined}>
             <Icon size={16} />
@@ -357,13 +361,13 @@ function View({section, rows}:{section:Key; rows:Setting[]}) {
           </Link>
         ))}
       </aside>
-      <div>
+      {section === "authorization" ? <Authorization row={rows.find(r => r.key === "ml")} /> : <div>
         <div className="setTip">
           <ShieldCheck size={15} />
           {api ? "保存、授权及测试需单独审批 · 仅本地模拟，密钥只显示后四位。" : "演示预览 · 请切换至本地 API 后提交配置审批。"}
         </div>
         <Card key={section} kind={section} row={rows.find(r=>r.key===section)}/>
-      </div>
+      </div>}
     </main>
   )
 }

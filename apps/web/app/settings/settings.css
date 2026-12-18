@@ -48,3 +48,26 @@
 .setFile input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .setFile:focus-within{outline:1px solid var(--green)}
 .oauthBox .connection{margin-top:4px}
+
+.mlAuth{display:grid;gap:14px;min-width:0}
+.mlAuth header,.mlAuth footer{padding:16px 20px;border-bottom:1px solid var(--edge);color:var(--muted)}
+.mlAuth h1,.mlAuth h2{font-size:15px;font-weight:600;color:var(--ink)}
+.mlAuth a{color:var(--green)}
+.mlAuth .mlNotice,.mlAuth .mlTime,.mlAuth strong,.mlAuth li,.mlAuth p[role]{display:flex;align-items:center;gap:8px}
+.mlNotice{padding:10px 12px;background:#eff6ff;color:#295894;margin:0 20px 16px;border-radius:4px}
+.mlStores{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.5fr 1fr;align-items:center;margin:0 20px;border:1px solid var(--edge);border-radius:5px;overflow:auto}
+.mlStores>*{padding:18px 12px;white-space:nowrap}
+.mlStores>:nth-child(-n+5){background:#f6f8fb;color:#596576;padding:10px 12px}
+.mlStores button{justify-self:start;margin:0 10px;padding:0 12px}
+.mlTime{padding:14px 20px;color:var(--muted);font-size:12px}
+.mlAuth ol{display:grid;grid-template-columns:repeat(3,1fr);padding:20px;gap:22px}
+.mlAuth ol li{align-items:start}
+.mlAuth li b{border-radius:50%;background:#edf3ff;color:#2761dd;text-align:center;line-height:24px;min-width:24px}
+.mlAuth p{color:var(--muted);line-height:1.7;margin-top:6px}
+.mlAuth dialog{margin:auto;width:430px;border-radius:8px;padding:0}
+.mlAuth dialog::backdrop{background:#15233966}
+.mlConfirm{padding:20px}
+.mlAuth footer{justify-content:flex-end;border-top:1px solid var(--edge)}
+.mlAuth .btn6{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--edge);padding:0 12px;height:31px;border-radius:4px;background:white;color:var(--ink)}
+.mlAuth .blue6{background:var(--green);border-color:var(--green);color:white}
+.mlAuth .blue6:hover{background:#2458db}

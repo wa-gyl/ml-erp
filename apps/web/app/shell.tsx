@@ -38,7 +38,7 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
   const live = ["/", "/bi/ads", "/approvals", "/pricing", "/pricing/mapping", "/tax/pending", "/bi/products", "/aftersales", "/bi/full", "/bi/profit", "/purchase"].includes(path) || path.startsWith("/settings") || path.startsWith("/orders") || path.startsWith("/inventory")
   const router = useRouter()
   const [tabs, setTabs] = useState(["/"])
-  const label = (url:string) => titles[url] || (url.startsWith("/settings") ? "设置" : "工作台")
+  const label = (url:string) => url === "/settings/authorization" ? "店铺授权" : titles[url] || (url.startsWith("/settings") ? "设置" : "工作台")
   useEffect(() => setTabs(old => old.includes(path) ? old : [...old,path]), [path])
   useEffect(() => {
     document.querySelector(".workspaceTabs .current")?.scrollIntoView({inline:"nearest",block:"nearest"})
