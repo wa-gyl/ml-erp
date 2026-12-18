@@ -7,9 +7,13 @@ from integrations.base import PlatformAdapter
 
 
 class MercadoLivre(PlatformAdapter):
+    def __init__(self, client_id, client_secret):
+        self.client_id = client_id
+        self.client_secret = client_secret
+
     def authorization_url(self, state: str, challenge: str) -> str:
         query = urlencode({
-            "response_type": "code", "client_id": settings.ML_CLIENT_ID,
+            "response_type": "code", "client_id": self.client_id,
             "redirect_uri": settings.ML_REDIRECT_URI, "state": state,
             "code_challenge": challenge, "code_challenge_method": "S256",
         })
@@ -18,7 +22,7 @@ class MercadoLivre(PlatformAdapter):
     def _token(self, **grant) -> dict:
         result = httpx.post(
             "https://api.mercadolibre.com/oauth/token",
-            data={"client_id": settings.ML_CLIENT_ID, "client_secret": settings.ML_CLIENT_SECRET,
+            data={"client_id": self.client_id, "client_secret": self.client_secret,
                   **grant}, timeout=10,
         )
         result.raise_for_status()

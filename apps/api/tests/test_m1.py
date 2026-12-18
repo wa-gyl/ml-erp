@@ -84,12 +84,18 @@ def test_owner_scope_and_quote(context):
 
 def test_oauth_encryption_and_rotation(context, monkeypatch):
     client, db = context
+    from test_operations import apply
+    from app.models.operations import Store
+    db.add(Store(**scope(), name="HLSBRASIL", site="MLB", currency="BRL"))
+    db.commit()
+    client.base_url = "https://testserver"
+    assert client.get("/api/v1/ml/status").status_code == 401
     login(client)
     box = Fernet.generate_key()
     monkeypatch.setattr(settings, "ML_CLIENT_ID", "test")
     monkeypatch.setattr(settings, "ML_CLIENT_SECRET", "secret")
     monkeypatch.setattr(settings, "ML_TOKEN_KEY", box.decode())
-    monkeypatch.setattr(settings, "ML_REDIRECT_URI", "http://testserver/api/v1/ml/callback")
+    monkeypatch.setattr(settings, "ML_REDIRECT_URI", "https://testserver/api/v1/ml/callback")
     calls = []
 
     def token(self, **grant):
@@ -99,7 +105,18 @@ def test_oauth_encryption_and_rotation(context, monkeypatch):
 
     monkeypatch.setattr(MercadoLivre, "_token", token)
     url = "/api/v1/ml"
-    auth_url = client.post(url + "/authorize").json()["authorization_url"]
+    assert client.post(url + "/authorize").status_code == 403
+    def authorize(seller):
+        pending = client.post(url + "/requests", json={"seller_id": seller},
+                              headers={"Idempotency-Key": str(uuid4())})
+        assert pending.status_code == 202, pending.text
+        assert client.post(url + "/authorize").status_code == 403
+        apply(client, pending)
+        assert client.get(url + "/status").json()["ready"]
+        auth_url = client.post(url + "/authorize").json()["authorization_url"]
+        assert client.post(url + "/authorize").status_code == 403
+        return auth_url
+    auth_url = authorize(123)
     params = parse_qs(urlparse(auth_url).query)
     state = params["state"][0]
     assert params["code_challenge_method"] == ["S256"]
@@ -120,6 +137,13 @@ def test_oauth_encryption_and_rotation(context, monkeypatch):
     assert Fernet(box).decrypt(credential.refresh_token) == b"sensitive-refresh-2"
     for raw in db.scalars(scoped(RawPayload)):
         assert "sensitive" not in json.dumps(raw.payload)
+
+    assert client.post(url + "/requests", json={"seller_id": 124},
+                       headers={"Idempotency-Key": str(uuid4())}).status_code == 409
+    cancel = parse_qs(urlparse(authorize(123)).query)["state"][0]
+    denied = client.get(url + "/callback?error=access_denied&state=" + cancel,
+                        headers={"Accept": "text/html"}, follow_redirects=False)
+    assert denied.status_code == 303 and denied.headers["location"].endswith("oauth=cancelled")
 
     def timeout(self, **grant):
         raise httpx.ReadTimeout("private")

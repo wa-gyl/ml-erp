@@ -153,7 +153,7 @@ export default function Approvals() {
   }
   const status = {pending:"待审批", approved:"已批准", rejected:"已拒绝"}
   return <main className="desk">
-    <div className="title6"><h1>审批中心</h1><small>店铺操作 · 批准后仅在本地生效</small></div>
+    <div className="title6"><h1>审批中心</h1><small>真实授权批准后仍需在美客多官网确认，其他操作仅本地生效</small></div>
     {error && <p className="red6" role="alert">{error}</p>}
     {!api.approvals.length && <p className="cap6">暂无审批记录</p>}
     {api.approvals.map(a => {
@@ -168,6 +168,7 @@ export default function Approvals() {
             <button className="btn6" disabled={busy} onClick={() => decide(a.id,false)}>拒绝</button>
           </div> : <small className="push6">{a.decided_by} 处理于 {brt(Date.parse(a.decided_at))}</small>}
         </div>
+        {a.action === "美客多真实授权" && a.status === "approved" && <a className="link6" href="/settings/authorization">返回店铺授权</a>}
         {a.execution_error && <p className="red6">{a.execution_error}</p>}
         {Object.keys(after).filter(k => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)).map(k =>
           <p className="cap6" key={k}>{fields[k] ?? k}　{display(k,before[k])} → <b>{display(k,after[k])}</b></p>)}

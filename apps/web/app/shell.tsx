@@ -38,7 +38,7 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
   const live = ["/", "/bi/ads", "/approvals", "/pricing", "/pricing/mapping", "/tax/pending", "/bi/products", "/aftersales", "/bi/full", "/bi/profit", "/purchase"].includes(path) || path.startsWith("/settings") || path.startsWith("/orders") || path.startsWith("/inventory")
   const router = useRouter()
   const [tabs, setTabs] = useState(["/"])
-  const label = (url:string) => titles[url] || (url.startsWith("/settings") ? "设置" : "工作台")
+  const label = (url:string) => url === "/settings/authorization" ? "店铺授权" : titles[url] || (url.startsWith("/settings") ? "设置" : "工作台")
   useEffect(() => setTabs(old => old.includes(path) ? old : [...old,path]), [path])
   useEffect(() => {
     document.querySelector(".workspaceTabs .current")?.scrollIntoView({inline:"nearest",block:"nearest"})
@@ -73,7 +73,7 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
         {api ? <>
           <button className="demoTag" onClick={api.exit}>{live ? "本地 API" : "当前页演示"} · 返回演示模式</button>
           <Link style={{marginLeft:12}} href="/approvals">待审批 {api.approvals.filter(a => a.status === "pending").length}</Link>
-          <span className="demoHint">仅本地 · 不提交平台</span>
+          <span className="demoHint">{path==="/settings/authorization"?"真实店铺授权":"业务操作仅本地"}</span>
         </> : <><button className="demoTag" onClick={enter}>演示数据·本地模拟　切换本地 API</button>
         <span className="demoHint">{hint}</span></>}
         <div className="biStretch" />
