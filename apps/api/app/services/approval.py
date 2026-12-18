@@ -155,6 +155,9 @@ def order_patch(db, o, action, value, retry):
 
 
 def plan(db, kind, key, action, command):
+    if kind == "ml_oauth":
+        from app.services.oauth import plan as authorization_plan
+        return authorization_plan(db, command)
     if kind == "shipping":
         rows, before, after = [], {}, {}
         for oid in command["ids"]:

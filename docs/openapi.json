@@ -1,6 +1,22 @@
 {
   "components": {
     "schemas": {
+      "Application": {
+        "additionalProperties": false,
+        "properties": {
+          "seller_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9.223372036854776e+18,
+            "title": "Seller Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seller_id"
+        ],
+        "title": "Application",
+        "type": "object"
+      },
       "ApprovalView": {
         "properties": {
           "action": {
@@ -2689,18 +2705,6 @@
     "/api/v1/ml/authorize": {
       "post": {
         "operationId": "authorize_api_v1_ml_authorize_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -2709,16 +2713,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "security": [
@@ -2736,9 +2730,9 @@
           {
             "in": "query",
             "name": "code",
-            "required": true,
+            "required": false,
             "schema": {
-              "minLength": 1,
+              "default": "",
               "title": "Code",
               "type": "string"
             }
@@ -2746,9 +2740,9 @@
           {
             "in": "query",
             "name": "state",
-            "required": true,
+            "required": false,
             "schema": {
-              "pattern": "^[\\w-]{43}$",
+              "default": "",
               "title": "State",
               "type": "string"
             }
@@ -2790,23 +2784,56 @@
     "/api/v1/ml/refresh": {
       "post": {
         "operationId": "refresh_api_v1_ml_refresh_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-owner-approve",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "X-Owner-Approve",
-              "type": "boolean"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Refresh"
+      }
+    },
+    "/api/v1/ml/requests": {
+      "post": {
+        "operationId": "propose_api_v1_ml_requests_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Application"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
               }
             },
             "description": "Successful Response"
@@ -2827,7 +2854,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Refresh"
+        "summary": "Propose"
       }
     },
     "/api/v1/ml/status": {

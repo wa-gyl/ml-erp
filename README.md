@@ -52,6 +52,7 @@ make migrate
 | GET | /api/v1/skus/{id} | 查看单个 SKU |
 | POST / GET | /api/v1/skus/{id}/costs | 追加成本或按新增顺序倒序查看历史 |
 | POST | /api/v1/skus/{id}/quote | 按最新成本试算，传 {} 使用默认值，或指定 acos、margin 小数比例 |
+| POST | /api/v1/ml/requests | 提交卖家 ID 和 Idempotency-Key 生成单独审批单 |
 | POST | /api/v1/ml/authorize | 启动巴西 ML OAuth，返回 authorization_url 并设置 10 分钟 HttpOnly 状态 Cookie |
 | GET | /api/v1/ml/callback | 仅供 ML 回调，校验一次性 state、同浏览器 Cookie 和 PKCE 流程 |
 | GET | /api/v1/ml/status | 查看店铺授权状态，无明文平台令牌 |
@@ -85,7 +86,10 @@ make migrate
 
 ### ML 授权
 
-在 ML 应用配置 PKCE、ML_CLIENT_ID、ML_CLIENT_SECRET，以及与 ML 后台完全一致的 HTTPS 回调地址 ML_REDIRECT_URI，路径为 /api/v1/ml/callback。需要自行提供同源 HTTPS 入口。通过同一浏览器向 authorize 发送带 JWT 和批准头的 POST，再导航到返回地址，回调将使用该浏览器保存的 Cookie。不要用另一个浏览器接收回调。已绑定店铺不能换成其他卖家。
+1. 生产使用固定 HTTPS 域名。设置服务器 ML_REDIRECT_URI 为同源的 https://你的域名/api/v1/ml/callback，在美客多应用中逐字登记并开启 PKCE（S256）。需要服务端能访问 api.mercadolibre.com。反向代理禁止记录回调查询参数。
+2. 配置 owner 和 ML_TOKEN_KEY，登录后在「设置 → 店铺与平台」保存 APP_ID、Client Secret，进入审批中心批准。已保存的加密应用配置优先于环境变量 ML_CLIENT_ID、ML_CLIENT_SECRET。仅在自有可信部署中录入生产密钥。
+3. 进入 /settings/authorization，填写数字卖家 ID，提交审批并单独批准。批准后 30 分钟内点「前往美客多官网授权」，用同一浏览器在 10 分钟内完成。仅能发起一次，取消、过期或失败后需重新申请。更换应用后需重新授权。账号必须与审批单及已有绑定一致。
+4. 页面仅以 /api/v1/ml/status 返回的真实凭证状态为准。模拟 OAuth 和模拟连接测试只用于本地履约演示。真实授权不会触发订单同步或平台业务写入。已批准的授权包含同一应用和卖家的令牌刷新。
 
 操作记录先写入 external_ops，再由当前请求同步执行。成功响应加密写入 raw_payload，归一化令牌密文存入 ml_credential。仅提供按需 refresh，无后台定时器。超时或结果不确定时禁止重放同一操作，核对店铺后重新授权。自动化测试通过替换 ML 网络边界完成，不使用生产凭证。
 

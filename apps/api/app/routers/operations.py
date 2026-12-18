@@ -398,7 +398,7 @@ def decide(key: int, data: Decision, db: DB, clients: Clients, actor=Depends(use
                 db.add(Step(**scope(), order_id=order.id, queue=order.queue, action=action,
                             failed=a.action.endswith("失败")))
             row = None
-        for field, value in ({} if a.kind in ("shipping", "sync", "push", "cost", "setting", "pair") else after).items():
+        for field, value in ({} if a.kind in ("shipping", "sync", "push", "cost", "setting", "pair", "ml_oauth") else after).items():
             if before.get(field) != value:
                 if value is not None and row.__table__.c[field].type.python_type is Decimal:
                     value = Decimal(value)

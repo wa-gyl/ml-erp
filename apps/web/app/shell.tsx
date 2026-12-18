@@ -73,7 +73,7 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
         {api ? <>
           <button className="demoTag" onClick={api.exit}>{live ? "本地 API" : "当前页演示"} · 返回演示模式</button>
           <Link style={{marginLeft:12}} href="/approvals">待审批 {api.approvals.filter(a => a.status === "pending").length}</Link>
-          <span className="demoHint">仅本地 · 不提交平台</span>
+          <span className="demoHint">{path==="/settings/authorization"?"真实店铺授权":"业务操作仅本地"}</span>
         </> : <><button className="demoTag" onClick={enter}>演示数据·本地模拟　切换本地 API</button>
         <span className="demoHint">{hint}</span></>}
         <div className="biStretch" />

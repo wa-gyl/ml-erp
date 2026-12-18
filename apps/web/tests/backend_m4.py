@@ -102,7 +102,7 @@ with sync_playwright() as pw:
     visit("/settings")
     expect(page.locator("[name=client_secret]")).to_have_value("")
     expect(page.locator("[name=client_secret]")).to_have_attribute("placeholder", "••••••••7246　留空保留")
-    click("OAuth 授权")
+    click("模拟 OAuth 授权")
     approve()
     visit("/settings")
     expect(page.locator(".setCard header")).to_contain_text("已授权")
