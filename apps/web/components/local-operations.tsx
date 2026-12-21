@@ -71,6 +71,11 @@ export function inCodespaces() {
 export function LocalOperations({children, exit}: {children: React.ReactNode; exit: () => void}) {
   const path = usePathname()
   const [period, range] = useState<Period>()
+  const [setup, setSetup] = useState<boolean>()
+  useEffect(() => {
+    if (inCodespaces()) request<{available:boolean}>("settings/setup")
+      .then(result => setSetup(result.available)).catch(() => setSetup(false))
+  }, [])
   const [version, reload] = useState(0)
   const [error, warn] = useState("")
   const [data, set] = useState<Workspace & { approvals: Approval[]; query: string }>()
@@ -108,21 +113,27 @@ export function LocalOperations({children, exit}: {children: React.ReactNode; ex
     <main className="min-h-screen bg-slate-100 grid place-items-center p-5">
       <section className="w-full max-w-sm rounded-lg border bg-white p-7 shadow-sm">
         <div className="text-blue-700 font-bold">ML ERP　/　巴西站</div>
-        <h1 className="text-xl font-semibold my-4">管理员登录</h1>
-        {error ? <form className="grid gap-4" onSubmit={async e => {
+        <h1 className="text-xl font-semibold my-4">{setup ? "设置管理员账号" : "管理员登录"}</h1>
+        {error && setup !== undefined ? <form className="grid gap-4" onSubmit={async e => {
           e.preventDefault()
           const form = new FormData(e.currentTarget)
           e.currentTarget.querySelector<HTMLInputElement>("[name=password]")!.value = ""
           try {
-            await request("settings/session", {username:form.get("username"), password:form.get("password")})
+            if (setup && form.get("password") !== form.get("confirm")) {
+              warn("两次密码不一致，请重新输入")
+              return
+            }
+            await request(setup ? "settings/setup" : "settings/session", {username:form.get("username"), password:form.get("password")})
+            setSetup(false)
             reload(x => x + 1)
           } catch (err) { warn(message(err)) }
         }}>
+          {setup && <p>首次使用，请确认 8080 端口为 Private。设置后将自动登录，无法重复注册。</p>}
           <label>邮箱<input className="mt-1 w-full rounded border p-2" required type="email" name="username" autoComplete="username" /></label>
-          <label>密码<input className="mt-1 w-full rounded border p-2" required type="password" name="password" autoComplete="current-password" /></label>
+          <label>密码<input className="mt-1 w-full rounded border p-2" required type="password" name="password" minLength={setup ? 12 : 1} maxLength={256} autoComplete={setup ? "new-password" : "current-password"} /></label>
+          {setup && <label>确认密码（12 至 256 位）<input className="mt-1 w-full rounded border p-2" required name="confirm" type="password" autoComplete="new-password" /></label>}
           {!error.startsWith("请使用 owner") && <p className="text-red-700" role="alert">{error}</p>}
-          <button className="rounded bg-blue-600 text-white p-2">登录</button>
-          <small>首次设置或重设账号，请在 Codespaces 终端执行<br/><code>bash .devcontainer/start.sh --owner</code></small>
+          <button className="rounded bg-blue-600 text-white p-2">{setup ? "创建管理员并登录" : "登录"}</button>
         </form> : "正在读取店铺数据…"}
       </section>
     </main>
@@ -130,7 +141,7 @@ export function LocalOperations({children, exit}: {children: React.ReactNode; ex
   if (error || !data || data.query !== query) return <main className="desk">
     <div className="title6"><h1>本地 API · 店铺运营</h1>
       <button className="btn6 push6" onClick={exit}>返回演示模式</button></div>
-    {error ? <form className="box6 cap6 row6" onSubmit={async e => {
+    {error && setup !== undefined ? <form className="box6 cap6 row6" onSubmit={async e => {
       e.preventDefault()
       const password = new FormData(e.currentTarget).get("password")
       e.currentTarget.reset()
@@ -139,7 +150,8 @@ export function LocalOperations({children, exit}: {children: React.ReactNode; ex
         reload(x => x + 1)
       } catch (err) { warn(message(err)) }
     }}>
-      <label>owner 密码　<input required name="password" type="password" autoComplete="current-password" /></label>
+      <label>owner 密码　<input required name="password" type="password" minLength={setup ? 12 : 1} maxLength={256} autoComplete={setup ? "new-password" : "current-password"} /></label>
+          {setup && <label>确认密码（12 至 256 位）<input className="mt-1 w-full rounded border p-2" required name="confirm" type="password" autoComplete="new-password" /></label>}
       <button className="btn6 blue6">登录并读取</button>
       <span role="alert">{error}</span>
       <button type="button" className="btn6" onClick={() => reload(x => x+1)}>重新读取</button>

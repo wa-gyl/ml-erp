@@ -1,3 +1,7 @@
+import re
+from sqlalchemy import text
+from app.config import settings
+from app.auth import credentials, password_hash
 from uuid import UUID
 from typing import Annotated, Literal
 
@@ -18,9 +22,36 @@ router = APIRouter(prefix="/api/v1/settings")
 @router.post("/session")
 def start(data: Login, response: Response, request: Request):
     response.set_cookie("integration_owner", login(data)["access_token"], httponly=True,
-                        secure=request.url.scheme == "https", samesite="strict",
+                        secure=bool(settings.ERP_CODESPACE) or request.url.scheme == "https", samesite="strict",
                         path="/api/v1", max_age=3600)
     return {"actor": "owner"}
+
+
+@router.get("/setup")
+def setup_status(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return {"available": bool(settings.ERP_CODESPACE and not credentials()[1])}
+
+
+@router.post("/setup")
+def setup(data: Login, request: Request, response: Response, db: DB):
+    origin = f"https://{settings.ERP_CODESPACE}-8080.app.github.dev"
+    if not settings.ERP_CODESPACE or request.headers.get("origin") != origin:
+        raise HTTPException(403, "请从本实例的私有网页设置管理员")
+    if settings.OWNER_PASSWORD_HASH or len(settings.JWT_SECRET) < 32:
+        raise HTTPException(403, "设置入口已关闭")
+    email = data.username.strip().lower()
+    if len(email) > 254 or not re.fullmatch(r"[a-z0-9._+-]+@[a-z0-9-]+(?:[.][a-z0-9-]+)+", email):
+        raise HTTPException(422, "请输入有效邮箱")
+    if len(data.password.strip()) < 12:
+        raise HTTPException(422, "密码至少需要 12 位")
+    created = db.scalar(text("INSERT INTO local_owner VALUES (1, :email, :digest) "
+                             "ON CONFLICT (id) DO NOTHING RETURNING id"),
+                        {"email": email, "digest": password_hash(data.password)})
+    if not created:
+        raise HTTPException(409, "管理员已设置，请刷新后登录")
+    db.commit()
+    return start(data, response, request)
 
 
 @router.get("/session")

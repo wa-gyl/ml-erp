@@ -169,3 +169,25 @@ def test_configured_owner_email(context, monkeypatch):
     assert client.get(protected).status_code == 200
     assert client.delete(url).is_success
     assert client.get(protected).status_code == 401
+
+
+def test_private_codespace_setup_once(context, monkeypatch):
+    from contextlib import nullcontext
+
+    client, db = context
+    monkeypatch.setattr(settings, "OWNER_PASSWORD_HASH", "")
+    monkeypatch.setattr(settings, "ERP_CODESPACE", "")
+    monkeypatch.setattr(engine, "connect", lambda: nullcontext(db.connection()))
+    url = "/api/v1/settings/setup"
+    data = {"username": "first@example.test", "password": "test-only-password"}
+    headers = {"Origin": "https://trial-8080.app.github.dev"}
+    assert client.post(url, json=data, headers=headers).status_code == 403
+    monkeypatch.setattr(settings, "ERP_CODESPACE", "trial")
+    assert client.get(url).json() == {"available": True}
+    assert client.post(url, json=data).status_code == 403
+    assert client.post(url, json=dict(data, password="short"), headers=headers).status_code == 422
+    response = client.post(url, json=data, headers=headers)
+    assert response.status_code == 200 and "integration_owner" in response.cookies
+    assert client.get(url).json() == {"available": False}
+    assert client.post(url, json=dict(data, username="second@example.test"), headers=headers).status_code == 409
+    assert client.post("/api/v1/auth/login", json=data).status_code == 200

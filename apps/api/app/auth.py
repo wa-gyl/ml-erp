@@ -3,6 +3,8 @@ from hashlib import scrypt
 from secrets import compare_digest, token_bytes
 
 import jwt
+from sqlalchemy import text
+from app.db import engine
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,8 +31,15 @@ def password_hash(password: str, salt: bytes | None = None):
     return salt.hex() + ":" + digest.hex()
 
 
+def credentials():
+    if settings.OWNER_PASSWORD_HASH or not settings.ERP_CODESPACE:
+        return settings.OWNER_USERNAME, settings.OWNER_PASSWORD_HASH
+    with engine.connect() as conn:
+        return conn.execute(text("SELECT email, password_hash FROM local_owner WHERE id=1")).first() or ("", "")
+
+
 def signing_key():
-    if len(settings.JWT_SECRET) < 32 or not settings.OWNER_PASSWORD_HASH:
+    if len(settings.JWT_SECRET) < 32 or not (settings.OWNER_PASSWORD_HASH or settings.ERP_CODESPACE):
         raise HTTPException(503, "请先配置 owner 登录密钥")
     return settings.JWT_SECRET
 
@@ -38,9 +47,11 @@ def signing_key():
 @router.post("/auth/login")
 def login(data: Login):
     key = signing_key()
-    stored = settings.OWNER_PASSWORD_HASH
+    username, stored = credentials()
+    if not stored:
+        raise HTTPException(403, "请先设置管理员账号")
     salt = bytes.fromhex(stored.split(":")[0])
-    if not compare_digest(password_hash(data.password, salt), stored) or data.username.strip().casefold() != settings.OWNER_USERNAME.casefold():
+    if not compare_digest(password_hash(data.password, salt), stored) or data.username.strip().casefold() != username.casefold():
         raise HTTPException(401, "账号或密码错误")
     now = datetime.now(timezone.utc)
     claims = {"sub": "owner", "iat": now, "exp": now + timedelta(hours=1)}
