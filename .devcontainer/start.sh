@@ -14,6 +14,9 @@ if [[ ! -e .env ]] && docker volume inspect ml-erp-codespace_postgres_data >/dev
   exit 1
 fi
 python3 .devcontainer/configure.py "$@"
+if [[ -n "${ML_CLIENT_ID:-}" && -n "${ML_CLIENT_SECRET:-}" ]]; then
+  export COMPOSE_FILE=infra/docker-compose.yml:.devcontainer/ml.yaml
+fi
 docker compose up --build --wait -d postgres redis api web
 docker compose exec -T api alembic upgrade head
 docker compose exec -T api python -m app.local_store --approve

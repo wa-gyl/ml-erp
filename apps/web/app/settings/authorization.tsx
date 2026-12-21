@@ -24,11 +24,6 @@ export default function Authorization() {
         <header>
           <h1>店铺授权</h1>
           <span>Mercado Livre · 巴西站</span>
-          {api && (
-            <Link className="ml-auto" href="/settings">
-              应用配置
-            </Link>
-          )}
         </header>
         <div className="mlNotice">
           <ShieldCheck size={17} />
@@ -55,7 +50,6 @@ export default function Authorization() {
         </header>
         <ol>
           {[
-            ["配置应用", "在开发者后台登记 HTTPS 回调并启用 PKCE。保存应用配置后单独批准。"],
             ["核对卖家 ID", "填写美客多账号的数字 ID，提交真实授权申请并在审批中心批准。"],
             ["官网确认", "批准后 30 分钟内从本页进入官网，使用同一浏览器在 10 分钟内完成授权。"],
           ].map(([label, body], i) => (
@@ -167,7 +161,8 @@ function Live() {
         )}
         {data.problem ? (
           <p>
-            {data.problem}　<Link href="/settings">应用配置</Link>
+            {data.problem}　<a href="https://developers.mercadolivre.com.br/devcenter" target="_blank" rel="noopener noreferrer">美客多开发者中心 ↗</a>
+            <br/>应用管理员需登记上方回调地址并启用 PKCE。店铺用户无需填写应用密钥。
           </p>
         ) : !sameOrigin ? (
           <p role="alert">请使用与回调地址相同的 HTTPS 域名打开此页。</p>
@@ -196,7 +191,7 @@ function Live() {
               onChange={(e) => edit(e.target.value)}
             />
             <button className="btn6 blue6" disabled={busy}>
-              {data.seller_id ? "申请重新授权" : "提交授权审批"}
+              {data.seller_id ? "申请重新授权" : "申请美客多授权"}
             </button>
             {data.seller_id && data.expires_at && Date.parse(data.expires_at) - now <= 300000 && (
               <button className="btn6" type="button" disabled={busy} onClick={() => run("refresh")}>

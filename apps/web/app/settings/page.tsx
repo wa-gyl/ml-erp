@@ -11,9 +11,7 @@ import {
   Save,
   AlertCircle,
   CheckCircle2,
-  KeyRound,
   Upload,
-  Store,
 } from "lucide-react"
 import { Key, Setting, UserError, pathFor } from "@/lib/integrations"
 import { inCodespaces, useOperations } from "@/components/local-operations"
@@ -187,49 +185,6 @@ function Card({ kind, row }: { kind: Key; row?: Setting }) {
         >
           <h3>授权配置</h3>
           <div className="setGrid">
-            {kind === "ml" && (
-              <>
-                {input("app_id", "APP_ID")}
-                {input("client_secret", "Client Secret", "password")}
-                {!inCodespaces() && <><div className="oauthBox wide">
-                  <div>
-                    模拟授权状态
-                    <div>
-                      <span
-                        className={
-                          "connection " + (expired ? "error" : remaining ? "authorized" : "unconfigured")
-                        }
-                      >
-                        {expired ? "已过期" : remaining ? "已授权" : "未授权"}
-                      </span>
-                    </div>
-                  </div>
-                  <div>
-                    access_token 剩余时间
-                    <b>
-                      {remaining
-                        ? [Math.floor(remaining / 3600), Math.floor(remaining / 60) % 60, remaining % 60]
-                            .map((n) => String(n).padStart(2, "0"))
-                            .join(":")
-                        : "—"}
-                    </b>
-                  </div>
-                  <div>
-                    refresh_token 最近刷新<b>{time(v?.refreshed_at || null)}</b>
-                  </div>
-                  <button type="button" className="outlineBtn" onClick={() => submit("oauth")}>
-                    <KeyRound size={14} />
-                    模拟 OAuth 授权
-                  </button>
-                </div>
-                <h3 className="wide">店铺列表</h3>
-                <div className="storeRow wide">
-                  <Store size={16} />
-                  HLSBRASIL · 巴西站<span className="ml-auto">Mercado Livre</span>
-                </div>
-                </>}
-              </>
-            )}
             {kind === "invoice" && (
               <>
                 {select("provider", "服务商", [
@@ -337,8 +292,10 @@ function Card({ kind, row }: { kind: Key; row?: Setting }) {
 }
 export default function Settings() {
   const slug = usePathname().split("/")[2]
-  const section = slug === "authorization" ? slug : sections.find((s) => s[0] === slug)?.[0] || "ml"
-  return useOperations() ? <Connected section={section}/> : <View section={section} rows={[]}/>
+  const section = slug === "invoice" || slug === "warehouse" ? slug : "authorization"
+  const api = useOperations()
+  if (section === "authorization") return <View section={section} rows={[]}/>
+  return api ? <Connected section={section}/> : <View section={section} rows={[]}/>
 }
 
 function Connected({section}:{section:Key | "authorization"}) {
@@ -355,7 +312,7 @@ function View({section, rows}:{section:Key | "authorization"; rows:Setting[]}) {
         <Link href="/settings/authorization" aria-current={section === "authorization" ? "page" : undefined}>
           <ShieldCheck size={16} />店铺授权
         </Link>
-        {sections.filter(([id])=>!inCodespaces() || id==="ml").map(([id, title, Icon]) => (
+        {sections.filter(([id])=>!inCodespaces() && id!=="ml").map(([id, title, Icon]) => (
           <Link key={id} href={pathFor(id)} aria-current={section === id ? "page" : undefined}>
             <Icon size={16} />
             {title}
@@ -363,10 +320,10 @@ function View({section, rows}:{section:Key | "authorization"; rows:Setting[]}) {
           </Link>
         ))}
       </aside>
-      {section === "authorization" ? <Authorization /> : <div>
+      {section === "authorization" || section === "ml" ? <Authorization /> : <div>
         <div className="setTip">
           <ShieldCheck size={15} />
-          {inCodespaces() ? "应用配置保存后请到审批中心批准，再进入店铺授权。" : api ? "保存需审批。美客多真实绑定请进入「店铺授权」，下方连接测试仅为本地模拟。" : "演示预览 · 请切换至本地 API 后提交配置审批。"}
+          {api ? "保存需审批。下方连接测试仅为本地模拟。" : "演示预览 · 请切换至本地 API 后提交配置审批。"}
         </div>
         <Card key={section} kind={section} row={rows.find(r=>r.key===section)}/>
       </div>}

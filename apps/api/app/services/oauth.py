@@ -52,11 +52,12 @@ def application(db):
             uri.path != "/api/v1/ml/callback" or uri.query or uri.fragment):
         raise HTTPException(409, "请在服务器配置同源 HTTPS 回调地址")
     cipher()
-    data = read(db.scalar(scoped(IntegrationSetting).filter_by(key="ml")))
-    app_id = data.get("app_id") or settings.ML_CLIENT_ID
-    secret = data.get("client_secret") if data else settings.ML_CLIENT_SECRET
+    app_id, secret = settings.ML_CLIENT_ID, settings.ML_CLIENT_SECRET
+    if not app_id and not secret:
+        data = read(db.scalar(scoped(IntegrationSetting).filter_by(key="ml")))
+        app_id, secret = data.get("app_id"), data.get("client_secret")
     if not app_id or not secret:
-        raise HTTPException(409, "请先在应用配置中保存 APP_ID 和 Client Secret 并批准")
+        raise HTTPException(409, "服务端尚未配置美客多应用，暂时无法发起授权。")
     fingerprint = sha256(json.dumps([app_id, secret, settings.ML_REDIRECT_URI]).encode()).hexdigest()
     return MercadoLivre(app_id, secret), fingerprint
 

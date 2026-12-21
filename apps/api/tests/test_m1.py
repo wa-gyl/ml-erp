@@ -243,3 +243,22 @@ def test_ml_read_only_transport(monkeypatch):
     provider = MercadoLivre("test", "test")
     assert provider.seller_page("test-credential", 123, 1)[3] == [{"id": "MLB42"}]
     assert paths == ["/users/me", "/orders/search", "/users/123/items/search", "/items"]
+
+
+def test_server_app_only(context, monkeypatch):
+    from app.local_store import initialize
+    client, db = context
+    initialize(db)
+    db.commit()
+    login(client)
+    monkeypatch.setattr(settings, "ML_TOKEN_KEY", Fernet.generate_key().decode())
+    monkeypatch.setattr(settings, "ML_REDIRECT_URI", "https://testserver/api/v1/ml/callback")
+    monkeypatch.setattr(settings, "ML_CLIENT_ID", "")
+    monkeypatch.setattr(settings, "ML_CLIENT_SECRET", "")
+    url = "/api/v1/ml/status"
+    assert "服务端尚未配置" in client.get(url).json()["problem"]
+    monkeypatch.setattr(settings, "ML_CLIENT_ID", "123")
+    monkeypatch.setattr(settings, "ML_CLIENT_SECRET", "server-only-secret")
+    status = client.get(url)
+    assert status.json()["app_id"] == "123" and "server-only-secret" not in status.text
+    assert client.post("/api/v1/ml/authorize").status_code == 403

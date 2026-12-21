@@ -1,0 +1,5 @@
+services:
+  api:
+    environment:
+      ML_CLIENT_ID: ${ML_CLIENT_ID:?缺少美客多应用 ID}
+      ML_CLIENT_SECRET: ${ML_CLIENT_SECRET:?缺少美客多应用密钥}
