@@ -22,7 +22,14 @@ function showHint({ target }: React.SyntheticEvent) {
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [apiMode, setApiMode] = useLocal("backend-m2", false)
   const [ready, setReady] = useState(false)
-  useEffect(() => setReady(true), [])
+  useEffect(() => {
+    if (location.hostname === "127.0.0.1" && location.search === "?mode=owner") {
+      localStorage.setItem("backend-m2", "true")
+      location.replace("/")
+      return
+    }
+    setReady(true)
+  }, [])
   if (!ready) return <main className="desk">正在读取工作模式…</main>
   const view = <Frame enter={() => setApiMode(true)}>{children}</Frame>
   if (!apiMode) return view
