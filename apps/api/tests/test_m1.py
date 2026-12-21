@@ -90,6 +90,7 @@ def test_oauth_encryption_and_rotation(context, monkeypatch):
     db.commit()
     client.base_url = "https://testserver"
     assert client.get("/api/v1/ml/status").status_code == 401
+    assert client.post("/api/v1/ml/snapshot").status_code == 401
     login(client)
     box = Fernet.generate_key()
     monkeypatch.setattr(settings, "ML_CLIENT_ID", "test")
@@ -129,6 +130,29 @@ def test_oauth_encryption_and_rotation(context, monkeypatch):
     assert client.post(url + "/refresh").status_code == 200
     assert len(calls) == 1
     credential = db.scalar(scoped(Credential))
+    def seller_page(self, token, seller, page):
+        assert seller == 123 and token == "sensitive-access"
+        return ({"id": 123, "site_id": "MLB", "nickname": "testshop"},
+                {"paging": {"total": 1}, "results": [{"seller": {"id": 123}, "id": 999, "order_items": [],
+                 "date_created": "2026-01-01", "status": "paid", "buyer": "private"}]},
+                {"paging": {"total": 1}, "results": ["MLB1"]},
+                [{"id": "MLB1", "seller_id": 123, "title": "Product", "status": "active", "available_quantity": 0}])
+
+    monkeypatch.setattr(MercadoLivre, "seller_page", seller_page)
+    sync = url + "/snapshot"
+    assert client.get(sync).json() == {"snapshot": None}
+    saved = client.post(sync)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["snapshot"]["items"][0]["stock"] == 0
+    assert "private" not in saved.text and "sensitive" not in saved.text
+    assert client.get(sync+"?page=1").json()["snapshot"] is None
+    def wrong(*args):
+        profile, *rest = seller_page(*args)
+        return dict(profile, id=987), *rest
+
+    monkeypatch.setattr(MercadoLivre, "seller_page", wrong)
+    assert client.post(sync).status_code == 502
+    assert client.get(sync).json() == saved.json()
     assert b"sensitive" not in credential.access_token + credential.refresh_token
     credential.expires_at = datetime.now(timezone.utc) + timedelta(minutes=4)
     db.commit()
@@ -191,3 +215,31 @@ def test_private_codespace_setup_once(context, monkeypatch):
     assert client.get(url).json() == {"available": False}
     assert client.post(url, json=dict(data, username="second@example.test"), headers=headers).status_code == 409
     assert client.post("/api/v1/auth/login", json=data).status_code == 200
+
+
+def test_ml_read_only_transport(monkeypatch):
+    paths = []
+
+    def send(self, request, **kwargs):
+        assert request.method == "GET"
+        assert request.url.host == "api.mercadolibre.com"
+        assert request.headers["Authorization"] == "Bearer test-credential"
+        path = request.url.path
+        paths.append(path)
+        if path == "/users/me":
+            body = {"id": 123, "site_id": "MLB"}
+        elif path == "/items":
+            assert request.url.params["ids"] == "MLB42"
+            body = [{"code": 200, "body": {"id": "MLB42"}}]
+        else:
+            assert request.url.params["offset"] == "20"
+            assert request.url.params["limit"] == "20"
+            if path == "/orders/search":
+                assert request.url.params["seller"] == "123"
+            body = {"results": ["MLB42"]}
+        return httpx.Response(200, request=request, json=body)
+
+    monkeypatch.setattr(httpx.Client, "send", send)
+    provider = MercadoLivre("test", "test")
+    assert provider.seller_page("test-credential", 123, 1)[3] == [{"id": "MLB42"}]
+    assert paths == ["/users/me", "/orders/search", "/users/123/items/search", "/items"]

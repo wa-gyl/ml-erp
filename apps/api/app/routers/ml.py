@@ -3,7 +3,7 @@ from secrets import compare_digest
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import Field
 from sqlalchemy.orm import Session
@@ -16,6 +16,7 @@ from app.models.m1 import Credential
 from app.routers.operations import ApprovalView, submit
 from app.scope import scoped
 from app.services import oauth
+from app.services.ml_sync import snapshot
 from app.services.approval import lock_store
 
 router = APIRouter(prefix="/api/v1/ml")
@@ -33,7 +34,7 @@ def propose(data: Application, db: DB, request_id: Annotated[UUID, Header(alias=
             actor=Depends(user)):
     _, revision = oauth.application(db)
     return submit(db, "ml_oauth", 0, "美客多真实授权",
-                  {"revision": revision, "seller_id": data.seller_id}, request_id)
+                  {"revision": revision, "seller_id": data.seller_id, "read_snapshot": True}, request_id)
 
 
 @router.post("/authorize")
@@ -91,3 +92,10 @@ def status(db: DB, actor=Depends(user)):
     if not binding or binding.payload.get("revision") != revision:
         result["authorized"] = False
     return {**result, "app_id": provider.client_id, "ready": oauth.ready(db, oauth.latest(db), revision)}
+
+
+@router.get("/snapshot")
+@router.post("/snapshot")
+def read_snapshot(request: Request, db: DB, page: Annotated[int, Query(ge=0, le=49)] = 0,
+                  actor=Depends(user)):
+    return {"snapshot": snapshot(db, page, request.method == "POST")}

@@ -32,7 +32,7 @@ export default function Authorization() {
         </header>
         <div className="mlNotice">
           <ShieldCheck size={17} />
-          真实 OAuth 授权 · 只在美客多官网输入卖家账号和密码。绑定不会自动同步数据或发货。
+          真实 OAuth 授权 · 只在美客多官网输入卖家账号和密码。授权后可只读同步订单、商品和平台可售库存，不会执行发货。
         </div>
         {api ? (
           <Live />
@@ -126,6 +126,7 @@ function Live() {
   }
   return (
     <>
+      {active && <Link href="/" className="btn6 blue6 m-3">进入经营总览同步数据</Link>}
       <div className="mlStores">
         <div>店铺</div>
         <div>卖家 ID</div>
@@ -134,7 +135,7 @@ function Live() {
         <div>应用 ID</div>
         <strong>
           <Store size={16} />
-          {api.store}
+          {data.seller_id ? "MLB" : "待绑定"}
         </strong>
         <span>{data.seller_id ?? "—"}</span>
         <div>

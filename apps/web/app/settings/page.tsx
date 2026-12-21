@@ -16,7 +16,7 @@ import {
   Store,
 } from "lucide-react"
 import { Key, Setting, UserError, pathFor } from "@/lib/integrations"
-import { useOperations } from "@/components/local-operations"
+import { inCodespaces, useOperations } from "@/components/local-operations"
 import { useResource } from "@/components/operation-form"
 import Authorization from "./authorization"
 import "./settings.css"
@@ -163,7 +163,7 @@ function Card({ kind, row }: { kind: Key; row?: Setting }) {
           {sections.find((s) => s[0] === kind)?.[1]}
         </h2>
         <span>{descriptions[kind]}</span>
-        <span className={"connection ml-auto " + status}>{kind==="ml"?"模拟 · ":""}{states[status]}</span>
+        {inCodespaces() ? <Link href="/settings/authorization">查看真实授权状态</Link> : <span className={"connection ml-auto " + status}>{kind==="ml"?"模拟 · ":""}{states[status]}</span>}
       </header>
       <form
         onSubmit={(e) => {
@@ -191,7 +191,7 @@ function Card({ kind, row }: { kind: Key; row?: Setting }) {
               <>
                 {input("app_id", "APP_ID")}
                 {input("client_secret", "Client Secret", "password")}
-                <div className="oauthBox wide">
+                {!inCodespaces() && <><div className="oauthBox wide">
                   <div>
                     模拟授权状态
                     <div>
@@ -227,6 +227,7 @@ function Card({ kind, row }: { kind: Key; row?: Setting }) {
                   <Store size={16} />
                   HLSBRASIL · 巴西站<span className="ml-auto">Mercado Livre</span>
                 </div>
+                </>}
               </>
             )}
             {kind === "invoice" && (
@@ -306,7 +307,7 @@ function Card({ kind, row }: { kind: Key; row?: Setting }) {
             )}
           </div>
         </fieldset>
-        <ErrorLine text={success ? "" : reason} />
+        <ErrorLine text={success ? "" : inCodespaces() ? error : reason} />
         {success && (
           <div role="status" className="setSuccess">
             <CheckCircle2 size={15} />
@@ -314,7 +315,7 @@ function Card({ kind, row }: { kind: Key; row?: Setting }) {
           </div>
         )}
         <footer>
-          <div>最后验证　{time(row?.last_checked_at || null)}</div>
+          {!inCodespaces() && <><div>最后验证　{time(row?.last_checked_at || null)}</div>
           <select aria-label="模拟结果" value={failure} onChange={(e) => choose(e.target.value)}>
             <option value="">模拟成功</option>
             <option value="timeout">模拟超时</option>
@@ -324,6 +325,7 @@ function Card({ kind, row }: { kind: Key; row?: Setting }) {
             <Plug size={15} />
             {busy === "test" ? "测试中…" : "测试连接"}
           </button>
+          </>}
           <button className="primary" disabled={!api || !!busy || !!success}>
             <Save size={14} />
             提交保存审批
@@ -353,7 +355,7 @@ function View({section, rows}:{section:Key | "authorization"; rows:Setting[]}) {
         <Link href="/settings/authorization" aria-current={section === "authorization" ? "page" : undefined}>
           <ShieldCheck size={16} />店铺授权
         </Link>
-        {sections.map(([id, title, Icon]) => (
+        {sections.filter(([id])=>!inCodespaces() || id==="ml").map(([id, title, Icon]) => (
           <Link key={id} href={pathFor(id)} aria-current={section === id ? "page" : undefined}>
             <Icon size={16} />
             {title}
@@ -364,7 +366,7 @@ function View({section, rows}:{section:Key | "authorization"; rows:Setting[]}) {
       {section === "authorization" ? <Authorization /> : <div>
         <div className="setTip">
           <ShieldCheck size={15} />
-          {api ? "保存需审批。美客多真实绑定请进入「店铺授权」，下方连接测试仅为本地模拟。" : "演示预览 · 请切换至本地 API 后提交配置审批。"}
+          {inCodespaces() ? "应用配置保存后请到审批中心批准，再进入店铺授权。" : api ? "保存需审批。美客多真实绑定请进入「店铺授权」，下方连接测试仅为本地模拟。" : "演示预览 · 请切换至本地 API 后提交配置审批。"}
         </div>
         <Card key={section} kind={section} row={rows.find(r=>r.key===section)}/>
       </div>}

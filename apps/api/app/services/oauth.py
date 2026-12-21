@@ -70,7 +70,7 @@ def plan(db, command):
         raise HTTPException(409, "不能更换已绑定的卖家账号")
     return None, "Mercado Livre · 巴西站", {}, {
         "卖家 ID": str(command["seller_id"]), "APP_ID": provider.client_id,
-        "授权范围": "前往官网绑定及后续令牌刷新，不执行店铺业务写入"}
+        "授权范围": "官网绑定、令牌刷新、只读同步卖家资料、订单、商品与平台库存，不写入平台"}
 
 
 def latest(db):

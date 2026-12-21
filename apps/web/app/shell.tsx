@@ -8,6 +8,7 @@ import { Order, orderList } from "@/lib/operations"
 import { useLocal } from "@/lib/local"
 import { hint } from "@/lib/demo"
 import { LocalOperations, useOperations, inCodespaces } from "@/components/local-operations"
+import { MLStore } from "@/components/ml-store"
 import { ToolFrame } from "./tool-frame"
 
 import "./bi.css"
@@ -61,7 +62,12 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
   const group = Object.keys(groups).find((name) => groups[name].some(([, to]) => to === path)) || ""
   const [expanded, expand] = useState(group)
   useEffect(() => expand(group), [group, path])
+  const privateApp = inCodespaces()
+  const platform = ["/","/orders","/inventory/overview","/bi/products"].includes(path)
   const area =
+    privateApp && platform ? <MLStore path={path} key={path}/> :
+    privateApp && (!live || path.startsWith("/orders/") || ["/settings/invoice","/settings/warehouse","/inventory/sync"].includes(path)) ?
+      <p className="p-5">此模块尚未接入平台数据。<Link href="/" className="text-blue-600">返回店铺</Link></p> :
     path === "/workbench" ? (
       <ToolFrame key={path} orders={false}>
         {children}
@@ -84,7 +90,7 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
         {api ? <>
           <button className="demoTag" onClick={api.exit}>{inCodespaces() ? "管理员 · 退出登录" : (live ? "本地 API" : "当前页演示") + " · 返回演示模式"}</button>
           <Link style={{marginLeft:12}} href="/approvals">待审批 {api.approvals.filter(a => a.status === "pending").length}</Link>
-          <span className="demoHint">{path==="/settings/authorization"?"真实店铺授权":"业务操作仅本地"}</span>
+          {privateApp ? <Link className="ml-4" href="/settings/authorization">店铺授权</Link> : <span className="demoHint">{path==="/settings/authorization"?"真实店铺授权":"业务操作仅本地"}</span>}
         </> : <><button className="demoTag" onClick={enter}>演示数据·本地模拟　切换本地 API</button>
         <span className="demoHint">{hint}</span></>}
         <div className="biStretch" />
@@ -92,7 +98,7 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
           <Globe2 size={15} />
           <select aria-label="站点">
             <option>Brasil</option>
-            <option>多店铺</option>
+            {!privateApp && <option>多店铺</option>}
           </select>
         </label>
         <label>
@@ -102,13 +108,14 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
         </label>
         <span className="biAccount">
           <UserRound size={16} />
-          HLSBRASIL
+          {privateApp ? "管理员" : "HLSBRASIL"}
         </span>
       </header>
       <aside className="biRail">
         <nav>
           {mainMenu.map(([name, url, Icon]) => {
-            const sub = groups[name]
+            if (privateApp && url.startsWith("/customer")) return null
+            const sub = privateApp ? groups[name]?.filter(([,to])=>!to.startsWith("/orders/") && !["/bi/realtime","/bi/history","/inventory/sync"].includes(to)) : groups[name]
             const text = (
               <>
                 <Icon size={16} />
@@ -133,9 +140,9 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
                       className="biSub"
                       aria-current={path === to ? "page" : undefined}
                     >
-                      {title}
+                      {privateApp && to==="/orders" ? "平台订单" : privateApp && to==="/bi/products" ? "平台商品" : title}
                       {pinned.includes(to) && <Pin size={12} />}
-                      {name === "订单管理" && (to==="/orders" || queues.some(q=>q[1]===to)) && (
+                      {!privateApp && name === "订单管理" && (to==="/orders" || queues.some(q=>q[1]===to)) && (
                         <small>
                           {
                             items.filter((o) =>
@@ -176,7 +183,7 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
             setTabs(tabs.filter(t=>t!==url))
           }}>×</button>}
         </div>)}</div>
-        {area}</div>
+        {privateApp && !platform && !settings && live && <p className="px-4 py-2">本地运营记录 · 未同步此模块的平台数据</p>}{area}</div>
     </div>
   )
 }
