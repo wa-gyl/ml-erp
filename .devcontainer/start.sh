@@ -22,5 +22,5 @@ curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/healthz
 curl -fsS -o /dev/null http://127.0.0.1:8080/
 printf '\n打开 ERP：https://%s-8080.%s/\n' "$CODESPACE_NAME" "$GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"
 if grep -qx 'OWNER_PASSWORD_HASH=' .env; then
-  echo "浏览演示无需 ERP 密码。启用数据库模式请在终端运行 bash .devcontainer/start.sh --owner"
+  echo "设置管理员邮箱和密码，请在终端运行 bash .devcontainer/start.sh --owner"
 fi

@@ -3,7 +3,7 @@
 
 [创建 ML ERP Codespace](https://github.com/codespaces/new?repo=1495774401&ref=codespaces)。确认分支为 `codespaces`，点击 **Create codespace**。首次构建需要几分钟，出现端口提示时打开 **ML ERP · 经营总览**。若未自动打开，在底部「端口 / Ports」找到 **8080**，点击地球图标。保持 Private，只用自己的 GitHub 账号访问。
 
-- 默认打开演示。需要保存数据时，在 Codespaces 终端执行 `bash .devcontainer/start.sh --owner`，输入 YES 后设置独立密码，再从 ERP 顶栏切换本地 API。初始化只创建 HLSBRASIL 空店。此命令也可重设密码。
+- Codespaces 默认进入管理员登录。首次使用请在 Codespaces 终端执行 `bash .devcontainer/start.sh --owner`，如有提示输入 YES，再设置管理员邮箱、独立密码并刷新网页。初始化只创建 HLSBRASIL 空店。此命令也可重设密码。
 - 每次恢复自动启动 PostgreSQL、Redis、FastAPI、Next.js 和 Caddy。启动中断时在终端运行 `bash .devcontainer/start.sh`。不需要在 Windows 安装 Docker。
 - 关掉网页不会立即停止计费。用完请到 [我的 Codespaces](https://github.com/codespaces) 停止，之后恢复同一实例。不要在里面保存生产凭证。重建或删除实例可能丢失数据，重要数据请先备份数据库和 .env。
 - HTTPS 回调按当前实例的 8080 域名生成。未连接真实美客多，端口保持私有。不要公开 .env、数据库或密钥。

@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     APP_ENV: str = "production"
+    OWNER_USERNAME: str = "owner"
     OWNER_PASSWORD_HASH: str = ""
     JWT_SECRET: str = ""
     ML_CLIENT_ID: str = ""

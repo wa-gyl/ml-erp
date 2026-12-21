@@ -155,3 +155,17 @@ def test_oauth_encryption_and_rotation(context, monkeypatch):
     assert failed.status_code == 502
     assert "private" not in failed.text
     assert client.post(url + "/refresh").status_code == 409
+
+
+def test_configured_owner_email(context, monkeypatch):
+    client, _ = context
+    monkeypatch.setattr(settings, "OWNER_USERNAME", "admin@example.test")
+    url = "/api/v1/settings/session"
+    protected = "/api/v1/ops/approvals"
+    for name in ("owner", "other@example.test"):
+        assert client.post(url, json={"username": name, "password": "test-only-password"}).status_code == 401
+    assert client.get(protected).status_code == 401
+    assert client.post(url, json={"username": "Admin@example.test", "password": "test-only-password"}).is_success
+    assert client.get(protected).status_code == 200
+    assert client.delete(url).is_success
+    assert client.get(protected).status_code == 401

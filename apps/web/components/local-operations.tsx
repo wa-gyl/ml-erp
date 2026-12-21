@@ -64,6 +64,10 @@ export function message(error: unknown) {
   return error instanceof Error && /[\u4e00-\u9fff]/.test(error.message) ? error.message : "连接失败，请检查本地 API 后重试"
 }
 
+export function inCodespaces() {
+  return typeof window !== "undefined" && window.location.hostname.endsWith(".app.github.dev")
+}
+
 export function LocalOperations({children, exit}: {children: React.ReactNode; exit: () => void}) {
   const path = usePathname()
   const [period, range] = useState<Period>()
@@ -100,6 +104,29 @@ export function LocalOperations({children, exit}: {children: React.ReactNode; ex
       return text
     }
   }
+  if (inCodespaces() && (error || !data || data.query !== query)) return (
+    <main className="min-h-screen bg-slate-100 grid place-items-center p-5">
+      <section className="w-full max-w-sm rounded-lg border bg-white p-7 shadow-sm">
+        <div className="text-blue-700 font-bold">ML ERP　/　巴西站</div>
+        <h1 className="text-xl font-semibold my-4">管理员登录</h1>
+        {error ? <form className="grid gap-4" onSubmit={async e => {
+          e.preventDefault()
+          const form = new FormData(e.currentTarget)
+          e.currentTarget.querySelector<HTMLInputElement>("[name=password]")!.value = ""
+          try {
+            await request("settings/session", {username:form.get("username"), password:form.get("password")})
+            reload(x => x + 1)
+          } catch (err) { warn(message(err)) }
+        }}>
+          <label>邮箱<input className="mt-1 w-full rounded border p-2" required type="email" name="username" autoComplete="username" /></label>
+          <label>密码<input className="mt-1 w-full rounded border p-2" required type="password" name="password" autoComplete="current-password" /></label>
+          {!error.startsWith("请使用 owner") && <p className="text-red-700" role="alert">{error}</p>}
+          <button className="rounded bg-blue-600 text-white p-2">登录</button>
+          <small>首次设置或重设账号，请在 Codespaces 终端执行<br/><code>bash .devcontainer/start.sh --owner</code></small>
+        </form> : "正在读取店铺数据…"}
+      </section>
+    </main>
+  )
   if (error || !data || data.query !== query) return <main className="desk">
     <div className="title6"><h1>本地 API · 店铺运营</h1>
       <button className="btn6 push6" onClick={exit}>返回演示模式</button></div>

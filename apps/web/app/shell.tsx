@@ -7,7 +7,7 @@ import { titles, mainMenu, queues, groups, systemMenu } from "@/lib/bi-nav"
 import { Order, orderList } from "@/lib/operations"
 import { useLocal } from "@/lib/local"
 import { hint } from "@/lib/demo"
-import { LocalOperations, useOperations } from "@/components/local-operations"
+import { LocalOperations, useOperations, inCodespaces } from "@/components/local-operations"
 import { ToolFrame } from "./tool-frame"
 
 import "./bi.css"
@@ -32,8 +32,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, [])
   if (!ready) return <main className="desk">正在读取工作模式…</main>
   const view = <Frame enter={() => setApiMode(true)}>{children}</Frame>
-  if (!apiMode) return view
+  if (!apiMode && !inCodespaces()) return view
   return <LocalOperations exit={() => {
+    if (inCodespaces()) {
+      void fetch("/api/v1/settings/session", {method:"DELETE"}).then(() => location.replace("/"))
+      return
+    }
     void fetch("/api/v1/settings/session", { method: "DELETE" })
     setApiMode(false)
   }}>{view}</LocalOperations>
@@ -78,7 +82,7 @@ function Frame({children, enter}: {children: React.ReactNode; enter: () => void}
           ML ERP <span>BI</span>
         </div>
         {api ? <>
-          <button className="demoTag" onClick={api.exit}>{live ? "本地 API" : "当前页演示"} · 返回演示模式</button>
+          <button className="demoTag" onClick={api.exit}>{inCodespaces() ? "管理员 · 退出登录" : (live ? "本地 API" : "当前页演示") + " · 返回演示模式"}</button>
           <Link style={{marginLeft:12}} href="/approvals">待审批 {api.approvals.filter(a => a.status === "pending").length}</Link>
           <span className="demoHint">{path==="/settings/authorization"?"真实店铺授权":"业务操作仅本地"}</span>
         </> : <><button className="demoTag" onClick={enter}>演示数据·本地模拟　切换本地 API</button>

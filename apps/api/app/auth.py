@@ -40,7 +40,7 @@ def login(data: Login):
     key = signing_key()
     stored = settings.OWNER_PASSWORD_HASH
     salt = bytes.fromhex(stored.split(":")[0])
-    if not compare_digest(password_hash(data.password, salt), stored) or data.username != "owner":
+    if not compare_digest(password_hash(data.password, salt), stored) or data.username.strip().casefold() != settings.OWNER_USERNAME.casefold():
         raise HTTPException(401, "账号或密码错误")
     now = datetime.now(timezone.utc)
     claims = {"sub": "owner", "iat": now, "exp": now + timedelta(hours=1)}
